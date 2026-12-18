@@ -1,0 +1,10 @@
+stateDiagram-v2
+  [*] --> UNVERIFIED
+  UNVERIFIED --> PENDING: Submit
+  PENDING --> VERIFIED: Demo approval
+  PENDING --> REJECTED: Reason recorded
+  REJECTED --> PENDING: New submission
+  note right of VERIFIED
+    Always label Demo verification.
+    Suspension remains separate.
+  end note

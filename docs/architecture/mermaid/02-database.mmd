@@ -1,0 +1,18 @@
+erDiagram
+  USER ||--o{ SESSION : authenticates
+  USER ||--o| ORGANIZER_PROFILE : hosts
+  ORGANIZER_PROFILE ||--o{ REVIEW : requests
+  USER ||--o{ MEMBERSHIP : joins
+  ORGANIZATION ||--o{ MEMBERSHIP : contains
+  ORGANIZATION o|--o{ EVENT : owns
+  USER ||--o{ EVENT : hosts
+  EVENT ||--o{ INVITATION : shares
+  INVITATION ||--o| REDEMPTION : binds
+  EVENT ||--o{ BOOKING : receives
+  USER ||--o{ BOOKING : attempts
+  BOOKING ||--o{ PAYMENT : simulates
+  PAYMENT ||--o| REFUND : reverses
+  BOOKING ||--o| CHECKIN : attends
+  EVENT ||--o{ ENROLLMENT : offers
+  EVENT ||--o{ ASSIGNMENT : assigns
+  USER ||--o{ NOTIFICATION : receives

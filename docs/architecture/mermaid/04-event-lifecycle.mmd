@@ -1,0 +1,10 @@
+stateDiagram-v2
+  [*] --> DRAFT
+  DRAFT --> PUBLISHED: Eligible manager publishes
+  DRAFT --> CANCELLED: Manager cancels
+  PUBLISHED --> CANCELLED: Cancel and refund
+  PUBLISHED --> COMPLETED: End passes
+  note right of PUBLISHED
+    Suspension is independent.
+    It blocks new activity and discovery.
+  end note

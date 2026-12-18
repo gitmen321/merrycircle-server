@@ -1,0 +1,10 @@
+flowchart TD
+  User[One account] --> Participant[Own bookings and private recipient]
+  User --> Host[Organizer profile]
+  Host --> Personal[Personally owned events]
+  User --> Membership[Organization membership]
+  Membership --> Owner[Owner: members and organization events]
+  Membership --> Manager[Manager: organization events]
+  Membership --> Member[Member: no management rights]
+  User --> Admin[Operator-assigned administrator]
+  Admin --> Moderation[Moderation and aggregate reporting]

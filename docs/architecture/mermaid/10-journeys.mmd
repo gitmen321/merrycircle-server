@@ -1,0 +1,20 @@
+flowchart LR
+  subgraph Host
+    direction TB
+    Profile[Profile] --> Wizard[Eight-step wizard]
+    Wizard --> Publish[Preview and publish]
+    Publish --> Manage[Invitations and guests]
+    Manage --> Draw[Draw and check-in]
+  end
+  subgraph Guest
+    direction TB
+    Discover[Browse or invitation] --> Login[Sign in if needed]
+    Login --> Book[Review and book]
+    Book --> Checkout[Fake checkout if priced]
+    Checkout --> Gift[Optional gifting]
+    Gift --> Pass[Pass and private reveal]
+    Pass --> Arrive[Arrive and meet host]
+  end
+  Publish --> Discover
+  Book --> Manage
+  Draw --> Pass

@@ -1,0 +1,15 @@
+sequenceDiagram
+  participant A as Account A
+  participant B as Account B
+  participant API as FastAPI
+  participant DB as PostgreSQL
+  A->>API: Book with key A
+  B->>API: Book with key B
+  API->>DB: A locks event
+  API->>DB: B waits
+  API->>DB: A counts and reserves last seat
+  DB-->>API: A commits
+  API->>DB: B acquires lock and recounts
+  DB-->>API: Sold out
+  API-->>A: Booking created
+  API-->>B: EVENT_SOLD_OUT

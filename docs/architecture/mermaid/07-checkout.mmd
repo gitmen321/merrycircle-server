@@ -1,0 +1,10 @@
+flowchart TD
+  Hold[Server quote and held seat] --> Lock[Lock event and booking]
+  Lock --> Valid{Eligible and unexpired?}
+  Valid -->|No| Reject[Reject and reconcile current state]
+  Valid -->|Yes| Choice{Simulation choice}
+  Choice -->|Success| Confirm[Confirm payment and booking]
+  Choice -->|Failure| Fail[Cancel hold and fail payment]
+  Hold --> Cleanup[Worker or later booking transaction]
+  Cleanup --> Expired[Expire elapsed holds]
+  Reject --> New[New attempt requires availability]

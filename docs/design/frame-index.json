@@ -1,0 +1,1353 @@
+[
+  {
+    "Frame": "1",
+    "ID": "start",
+    "Flow": "Welcome",
+    "Screen": "A seat for you",
+    "Tap destinations": "home | login | signup"
+  },
+  {
+    "Frame": "2",
+    "ID": "login",
+    "Flow": "Welcome",
+    "Screen": "Welcome back",
+    "Tap destinations": "start | reset | home | signup"
+  },
+  {
+    "Frame": "3",
+    "ID": "signup",
+    "Flow": "Welcome",
+    "Screen": "Let’s meet",
+    "Tap destinations": "start | home | login"
+  },
+  {
+    "Frame": "4",
+    "ID": "alog",
+    "Flow": "Welcome",
+    "Screen": "Admin sign in",
+    "Tap destinations": "start | reset | admin | start"
+  },
+  {
+    "Frame": "5",
+    "ID": "reset",
+    "Flow": "Welcome",
+    "Screen": "Reset password",
+    "Tap destinations": "login | inbox | sent"
+  },
+  {
+    "Frame": "6",
+    "ID": "sent",
+    "Flow": "Welcome",
+    "Screen": "Check your inbox",
+    "Tap destinations": "password | password"
+  },
+  {
+    "Frame": "7",
+    "ID": "password",
+    "Flow": "Welcome",
+    "Screen": "New password",
+    "Tap destinations": "sent | inbox | login"
+  },
+  {
+    "Frame": "8",
+    "ID": "home",
+    "Flow": "Explore",
+    "Screen": "Explore Kochi",
+    "Tap destinations": "inbox | filter | home | homeN | homeC | filter | xmas | nye | coffee | home | plans | host | profile"
+  },
+  {
+    "Frame": "9",
+    "ID": "homeN",
+    "Flow": "Explore",
+    "Screen": "Explore New Year",
+    "Tap destinations": "inbox | filter | home | homeN | homeC | filter | nye | xmas | coffee | home | plans | host | profile"
+  },
+  {
+    "Frame": "10",
+    "ID": "homeC",
+    "Flow": "Explore",
+    "Screen": "Explore coffee",
+    "Tap destinations": "inbox | filter | home | homeN | homeC | filter | coffee | xmas | nye | home | plans | host | profile"
+  },
+  {
+    "Frame": "11",
+    "ID": "filter",
+    "Flow": "Explore",
+    "Screen": "Find a gathering",
+    "Tap destinations": "home | inbox | xmas | home | homeC"
+  },
+  {
+    "Frame": "12",
+    "ID": "xmas",
+    "Flow": "Explore",
+    "Screen": "Christmas Table",
+    "Tap destinations": "home | share | venue | person | rules | booking | report"
+  },
+  {
+    "Frame": "13",
+    "ID": "share",
+    "Flow": "Explore",
+    "Screen": "Share the invite",
+    "Tap destinations": "xmas | inbox | copied"
+  },
+  {
+    "Frame": "14",
+    "ID": "nye",
+    "Flow": "Explore",
+    "Screen": "Midnight on the Roof",
+    "Tap destinations": "homeN | shareN | aboutnye | person | aboutnye | bookN | report"
+  },
+  {
+    "Frame": "15",
+    "ID": "shareN",
+    "Flow": "Explore",
+    "Screen": "Share the invite",
+    "Tap destinations": "nye | inbox | copied"
+  },
+  {
+    "Frame": "16",
+    "ID": "aboutnye",
+    "Flow": "Explore",
+    "Screen": "Plan your visit",
+    "Tap destinations": "nye | inbox | nye"
+  },
+  {
+    "Frame": "17",
+    "ID": "coffee",
+    "Flow": "Explore",
+    "Screen": "Sunday Coffee Club",
+    "Tap destinations": "homeC | shareC | aboutcoffee | person | aboutcoffee | bookC | report"
+  },
+  {
+    "Frame": "18",
+    "ID": "shareC",
+    "Flow": "Explore",
+    "Screen": "Share the invite",
+    "Tap destinations": "coffee | inbox | copied"
+  },
+  {
+    "Frame": "19",
+    "ID": "aboutcoffee",
+    "Flow": "Explore",
+    "Screen": "Plan your visit",
+    "Tap destinations": "coffee | inbox | coffee"
+  },
+  {
+    "Frame": "20",
+    "ID": "copied",
+    "Flow": "Explore",
+    "Screen": "Link ready",
+    "Tap destinations": "home | inbox | home"
+  },
+  {
+    "Frame": "21",
+    "ID": "person",
+    "Flow": "Explore",
+    "Screen": "Meet Nila",
+    "Tap destinations": "xmas | inbox | report | xmas"
+  },
+  {
+    "Frame": "22",
+    "ID": "venue",
+    "Flow": "Explore",
+    "Screen": "Getting there",
+    "Tap destinations": "xmas | inbox | xmas"
+  },
+  {
+    "Frame": "23",
+    "ID": "report",
+    "Flow": "Explore",
+    "Screen": "Report event",
+    "Tap destinations": "xmas | inbox | reported"
+  },
+  {
+    "Frame": "24",
+    "ID": "reported",
+    "Flow": "Explore",
+    "Screen": "Report received",
+    "Tap destinations": "home | home"
+  },
+  {
+    "Frame": "25",
+    "ID": "booking",
+    "Flow": "Bookings",
+    "Screen": "Review booking",
+    "Tap destinations": "xmas | inbox | pay | xmas"
+  },
+  {
+    "Frame": "26",
+    "ID": "pay",
+    "Flow": "Bookings",
+    "Screen": "Demo checkout",
+    "Tap destinations": "booking | inbox | done | failed"
+  },
+  {
+    "Frame": "27",
+    "ID": "done",
+    "Flow": "Bookings",
+    "Screen": "You’re on the list!",
+    "Tap destinations": "prefs | prefs | noexchange"
+  },
+  {
+    "Frame": "28",
+    "ID": "ticket",
+    "Flow": "Bookings",
+    "Screen": "Pass · Christmas Table",
+    "Tap destinations": "plans | inbox | wait | cancel | plans"
+  },
+  {
+    "Frame": "29",
+    "ID": "bookN",
+    "Flow": "Bookings",
+    "Screen": "Review booking",
+    "Tap destinations": "nye | inbox | payN | nye"
+  },
+  {
+    "Frame": "30",
+    "ID": "payN",
+    "Flow": "Bookings",
+    "Screen": "Demo checkout",
+    "Tap destinations": "bookN | inbox | doneN | failed"
+  },
+  {
+    "Frame": "31",
+    "ID": "doneN",
+    "Flow": "Bookings",
+    "Screen": "You’re on the list!",
+    "Tap destinations": "ticketN | ticketN | home"
+  },
+  {
+    "Frame": "32",
+    "ID": "ticketN",
+    "Flow": "Bookings",
+    "Screen": "Pass · Midnight on the Roof",
+    "Tap destinations": "plans | inbox | nye | cancel | plans"
+  },
+  {
+    "Frame": "33",
+    "ID": "bookC",
+    "Flow": "Bookings",
+    "Screen": "Review booking",
+    "Tap destinations": "coffee | inbox | doneC | coffee"
+  },
+  {
+    "Frame": "34",
+    "ID": "doneC",
+    "Flow": "Bookings",
+    "Screen": "You’re on the list!",
+    "Tap destinations": "ticketC | ticketC | home"
+  },
+  {
+    "Frame": "35",
+    "ID": "ticketC",
+    "Flow": "Bookings",
+    "Screen": "Pass · Sunday Coffee Club",
+    "Tap destinations": "plans | inbox | coffee | cancel | plans"
+  },
+  {
+    "Frame": "36",
+    "ID": "failed",
+    "Flow": "Bookings",
+    "Screen": "Payment failed",
+    "Tap destinations": "booking | booking"
+  },
+  {
+    "Frame": "37",
+    "ID": "expired",
+    "Flow": "Bookings",
+    "Screen": "Your hold expired",
+    "Tap destinations": "xmas | xmas"
+  },
+  {
+    "Frame": "38",
+    "ID": "full",
+    "Flow": "Bookings",
+    "Screen": "This table is full",
+    "Tap destinations": "home | home"
+  },
+  {
+    "Frame": "39",
+    "ID": "cancelled",
+    "Flow": "Bookings",
+    "Screen": "Booking cancelled",
+    "Tap destinations": "home | home"
+  },
+  {
+    "Frame": "40",
+    "ID": "invalid",
+    "Flow": "Bookings",
+    "Screen": "Invite unavailable",
+    "Tap destinations": "home | home"
+  },
+  {
+    "Frame": "41",
+    "ID": "cancel",
+    "Flow": "Bookings",
+    "Screen": "Release your seat?",
+    "Tap destinations": "plans | inbox | withdraw | cancelled | plans"
+  },
+  {
+    "Frame": "42",
+    "ID": "invite",
+    "Flow": "Bookings",
+    "Screen": "You’re invited",
+    "Tap destinations": "home | inbox | private"
+  },
+  {
+    "Frame": "43",
+    "ID": "private",
+    "Flow": "Bookings",
+    "Screen": "Private dinner",
+    "Tap destinations": "plans | inbox | plans | cancel"
+  },
+  {
+    "Frame": "44",
+    "ID": "plans",
+    "Flow": "Bookings",
+    "Screen": "My plans",
+    "Tap destinations": "home | inbox | past | ticket | reveal | past | home | plans | host | profile"
+  },
+  {
+    "Frame": "45",
+    "ID": "past",
+    "Flow": "Bookings",
+    "Screen": "Past plans",
+    "Tap destinations": "plans | inbox | plans"
+  },
+  {
+    "Frame": "46",
+    "ID": "rules",
+    "Flow": "Secret Santa",
+    "Screen": "Secret Santa",
+    "Tap destinations": "xmas | inbox | booking"
+  },
+  {
+    "Frame": "47",
+    "ID": "prefs",
+    "Flow": "Secret Santa",
+    "Screen": "What brings you joy?",
+    "Tap destinations": "done | inbox | prefs2 | prefs2 | prefs2 | prefs2 | prefs2 | prefs2 | prefs2 | prefs2 | prefs2 | wait | ticket"
+  },
+  {
+    "Frame": "48",
+    "ID": "prefs2",
+    "Flow": "Secret Santa",
+    "Screen": "What brings you joy?",
+    "Tap destinations": "done | inbox | prefs | prefs | prefs | prefs | prefs | prefs | prefs | prefs | prefs | wait | ticket"
+  },
+  {
+    "Frame": "49",
+    "ID": "wait",
+    "Flow": "Secret Santa",
+    "Screen": "You’re in the draw",
+    "Tap destinations": "ticket | inbox | prefs | ticket | leave"
+  },
+  {
+    "Frame": "50",
+    "ID": "leave",
+    "Flow": "Secret Santa",
+    "Screen": "Leave Secret Santa?",
+    "Tap destinations": "wait | inbox | noexchange | wait"
+  },
+  {
+    "Frame": "51",
+    "ID": "reveal",
+    "Flow": "Secret Santa",
+    "Screen": "Open your gift match",
+    "Tap destinations": "plans | recipient | plans"
+  },
+  {
+    "Frame": "52",
+    "ID": "recipient",
+    "Flow": "Secret Santa",
+    "Screen": "Your recipient",
+    "Tap destinations": "plans | matchedpass | withdraw"
+  },
+  {
+    "Frame": "53",
+    "ID": "withdraw",
+    "Flow": "Secret Santa",
+    "Screen": "Can’t bring a gift?",
+    "Tap destinations": "recipient | inbox | issue | recipient"
+  },
+  {
+    "Frame": "54",
+    "ID": "issue",
+    "Flow": "Secret Santa",
+    "Screen": "Host notified",
+    "Tap destinations": "matchedpass | matchedpass"
+  },
+  {
+    "Frame": "55",
+    "ID": "absent",
+    "Flow": "Secret Santa",
+    "Screen": "Your recipient left",
+    "Tap destinations": "plans | inbox | ticket"
+  },
+  {
+    "Frame": "56",
+    "ID": "inbox",
+    "Flow": "Account",
+    "Screen": "Inbox",
+    "Tap destinations": "home | inbox | reveal | venue | ticket | approved | past | home"
+  },
+  {
+    "Frame": "57",
+    "ID": "profile",
+    "Flow": "Account",
+    "Screen": "My profile",
+    "Tap destinations": "home | inbox | editprofile | onboard | org | inbox | password | about | start | home | plans | host | profile"
+  },
+  {
+    "Frame": "58",
+    "ID": "about",
+    "Flow": "Account",
+    "Screen": "MerryCircle",
+    "Tap destinations": "profile | inbox | profile"
+  },
+  {
+    "Frame": "59",
+    "ID": "editprofile",
+    "Flow": "Account",
+    "Screen": "Edit profile",
+    "Tap destinations": "profile | inbox | profile"
+  },
+  {
+    "Frame": "60",
+    "ID": "onboard",
+    "Flow": "Hosting",
+    "Screen": "Start hosting",
+    "Tap destinations": "profile | inbox | orgnew | verify"
+  },
+  {
+    "Frame": "61",
+    "ID": "orgnew",
+    "Flow": "Hosting",
+    "Screen": "New organization",
+    "Tap destinations": "onboard | inbox | org"
+  },
+  {
+    "Frame": "62",
+    "ID": "org",
+    "Flow": "Hosting",
+    "Screen": "Kochi Table Club",
+    "Tap destinations": "profile | inbox | membership | member | orgedit | host"
+  },
+  {
+    "Frame": "63",
+    "ID": "orgedit",
+    "Flow": "Hosting",
+    "Screen": "Edit organization",
+    "Tap destinations": "org | inbox | org"
+  },
+  {
+    "Frame": "64",
+    "ID": "member",
+    "Flow": "Hosting",
+    "Screen": "Invite a member",
+    "Tap destinations": "org | inbox | org"
+  },
+  {
+    "Frame": "65",
+    "ID": "membership",
+    "Flow": "Hosting",
+    "Screen": "Member access",
+    "Tap destinations": "org | inbox | org"
+  },
+  {
+    "Frame": "66",
+    "ID": "verify",
+    "Flow": "Hosting",
+    "Screen": "Host review",
+    "Tap destinations": "onboard | inbox | pending"
+  },
+  {
+    "Frame": "67",
+    "ID": "pending",
+    "Flow": "Hosting",
+    "Screen": "Review pending",
+    "Tap destinations": "new | new | profile"
+  },
+  {
+    "Frame": "68",
+    "ID": "approved",
+    "Flow": "Hosting",
+    "Screen": "Profile approved",
+    "Tap destinations": "host | host"
+  },
+  {
+    "Frame": "69",
+    "ID": "rejected",
+    "Flow": "Hosting",
+    "Screen": "Update your profile",
+    "Tap destinations": "onboard | onboard"
+  },
+  {
+    "Frame": "70",
+    "ID": "host",
+    "Flow": "Hosting",
+    "Screen": "Host overview",
+    "Tap destinations": "profile | manage | draw | guests | new | host | events | new | profile"
+  },
+  {
+    "Frame": "71",
+    "ID": "events",
+    "Flow": "Hosting",
+    "Screen": "My events",
+    "Tap destinations": "host | inbox | manage | newN | newC | stats | new | host | events | new | profile"
+  },
+  {
+    "Frame": "72",
+    "ID": "new",
+    "Flow": "Create event",
+    "Screen": "Set the mood · Christmas",
+    "Tap destinations": "host | events | new | newN | newC | newO | info | events"
+  },
+  {
+    "Frame": "73",
+    "ID": "info",
+    "Flow": "Create event",
+    "Screen": "The essentials · Christmas",
+    "Tap destinations": "new | events | cover | org | time | events"
+  },
+  {
+    "Frame": "74",
+    "ID": "time",
+    "Flow": "Create event",
+    "Screen": "When is it? · Christmas",
+    "Tap destinations": "info | events | place | events"
+  },
+  {
+    "Frame": "75",
+    "ID": "place",
+    "Flow": "Create event",
+    "Screen": "Choose a venue · Christmas",
+    "Tap destinations": "time | events | types | arrival | seats | events"
+  },
+  {
+    "Frame": "76",
+    "ID": "seats",
+    "Flow": "Create event",
+    "Screen": "Seats & pricing · Christmas",
+    "Tap destinations": "place | events | access | events"
+  },
+  {
+    "Frame": "77",
+    "ID": "access",
+    "Flow": "Create event",
+    "Screen": "Who can join? · Christmas",
+    "Tap destinations": "seats | events | public | unlisted | inviteonly | gifting | events"
+  },
+  {
+    "Frame": "78",
+    "ID": "gifting",
+    "Flow": "Create event",
+    "Screen": "Gift exchange · Christmas",
+    "Tap destinations": "access | events | giftOff | preview | events"
+  },
+  {
+    "Frame": "79",
+    "ID": "preview",
+    "Flow": "Create event",
+    "Screen": "Ready to share? · Christmas",
+    "Tap destinations": "gifting | events | time | place | gifting | live | events"
+  },
+  {
+    "Frame": "80",
+    "ID": "live",
+    "Flow": "Create event",
+    "Screen": "Your event is live",
+    "Tap destinations": "share | share | events"
+  },
+  {
+    "Frame": "81",
+    "ID": "newN",
+    "Flow": "Create event",
+    "Screen": "Set the mood · New Year",
+    "Tap destinations": "host | events | new | newN | newC | newO | infoN | events"
+  },
+  {
+    "Frame": "82",
+    "ID": "infoN",
+    "Flow": "Create event",
+    "Screen": "The essentials · New Year",
+    "Tap destinations": "newN | events | infoN | org | timeN | events"
+  },
+  {
+    "Frame": "83",
+    "ID": "timeN",
+    "Flow": "Create event",
+    "Screen": "When is it? · New Year",
+    "Tap destinations": "infoN | events | placeN | events"
+  },
+  {
+    "Frame": "84",
+    "ID": "placeN",
+    "Flow": "Create event",
+    "Screen": "Choose a venue · New Year",
+    "Tap destinations": "timeN | events | placeN | placeN | seatsN | events"
+  },
+  {
+    "Frame": "85",
+    "ID": "seatsN",
+    "Flow": "Create event",
+    "Screen": "Seats & pricing · New Year",
+    "Tap destinations": "placeN | events | accessN | events"
+  },
+  {
+    "Frame": "86",
+    "ID": "accessN",
+    "Flow": "Create event",
+    "Screen": "Who can join? · New Year",
+    "Tap destinations": "seatsN | events | giftingN | giftingN | giftingN | giftingN | events"
+  },
+  {
+    "Frame": "87",
+    "ID": "giftingN",
+    "Flow": "Create event",
+    "Screen": "Gift exchange · New Year",
+    "Tap destinations": "accessN | events | giftOnN | previewN | events"
+  },
+  {
+    "Frame": "88",
+    "ID": "previewN",
+    "Flow": "Create event",
+    "Screen": "Ready to share? · New Year",
+    "Tap destinations": "giftingN | events | timeN | placeN | giftingN | liveN | events"
+  },
+  {
+    "Frame": "89",
+    "ID": "liveN",
+    "Flow": "Create event",
+    "Screen": "Your event is live",
+    "Tap destinations": "shareN | shareN | events"
+  },
+  {
+    "Frame": "90",
+    "ID": "newC",
+    "Flow": "Create event",
+    "Screen": "Set the mood · Coffee",
+    "Tap destinations": "host | events | new | newN | newC | newO | infoC | events"
+  },
+  {
+    "Frame": "91",
+    "ID": "infoC",
+    "Flow": "Create event",
+    "Screen": "The essentials · Coffee",
+    "Tap destinations": "newC | events | infoC | org | timeC | events"
+  },
+  {
+    "Frame": "92",
+    "ID": "timeC",
+    "Flow": "Create event",
+    "Screen": "When is it? · Coffee",
+    "Tap destinations": "infoC | events | placeC | events"
+  },
+  {
+    "Frame": "93",
+    "ID": "placeC",
+    "Flow": "Create event",
+    "Screen": "Choose a venue · Coffee",
+    "Tap destinations": "timeC | events | placeC | placeC | seatsC | events"
+  },
+  {
+    "Frame": "94",
+    "ID": "seatsC",
+    "Flow": "Create event",
+    "Screen": "Seats & pricing · Coffee",
+    "Tap destinations": "placeC | events | accessC | events"
+  },
+  {
+    "Frame": "95",
+    "ID": "accessC",
+    "Flow": "Create event",
+    "Screen": "Who can join? · Coffee",
+    "Tap destinations": "seatsC | events | giftingC | giftingC | giftingC | giftingC | events"
+  },
+  {
+    "Frame": "96",
+    "ID": "giftingC",
+    "Flow": "Create event",
+    "Screen": "Gift exchange · Coffee",
+    "Tap destinations": "accessC | events | giftOnC | previewC | events"
+  },
+  {
+    "Frame": "97",
+    "ID": "previewC",
+    "Flow": "Create event",
+    "Screen": "Ready to share? · Coffee",
+    "Tap destinations": "giftingC | events | timeC | placeC | giftingC | liveC | events"
+  },
+  {
+    "Frame": "98",
+    "ID": "liveC",
+    "Flow": "Create event",
+    "Screen": "Your event is live",
+    "Tap destinations": "shareC | shareC | events"
+  },
+  {
+    "Frame": "99",
+    "ID": "newO",
+    "Flow": "Create event",
+    "Screen": "Set the mood · Custom",
+    "Tap destinations": "host | events | new | newN | newC | newO | infoO | events"
+  },
+  {
+    "Frame": "100",
+    "ID": "infoO",
+    "Flow": "Create event",
+    "Screen": "The essentials · Custom",
+    "Tap destinations": "newO | events | infoO | org | timeO | events"
+  },
+  {
+    "Frame": "101",
+    "ID": "timeO",
+    "Flow": "Create event",
+    "Screen": "When is it? · Custom",
+    "Tap destinations": "infoO | events | placeO | events"
+  },
+  {
+    "Frame": "102",
+    "ID": "placeO",
+    "Flow": "Create event",
+    "Screen": "Choose a venue · Custom",
+    "Tap destinations": "timeO | events | placeO | placeO | seatsO | events"
+  },
+  {
+    "Frame": "103",
+    "ID": "seatsO",
+    "Flow": "Create event",
+    "Screen": "Seats & pricing · Custom",
+    "Tap destinations": "placeO | events | accessO | events"
+  },
+  {
+    "Frame": "104",
+    "ID": "accessO",
+    "Flow": "Create event",
+    "Screen": "Who can join? · Custom",
+    "Tap destinations": "seatsO | events | giftingO | giftingO | giftingO | giftingO | events"
+  },
+  {
+    "Frame": "105",
+    "ID": "giftingO",
+    "Flow": "Create event",
+    "Screen": "Gift exchange · Custom",
+    "Tap destinations": "accessO | events | giftOnO | previewO | events"
+  },
+  {
+    "Frame": "106",
+    "ID": "previewO",
+    "Flow": "Create event",
+    "Screen": "Ready to share? · Custom",
+    "Tap destinations": "giftingO | events | timeO | placeO | giftingO | liveO | events"
+  },
+  {
+    "Frame": "107",
+    "ID": "liveO",
+    "Flow": "Create event",
+    "Screen": "Your event is live",
+    "Tap destinations": "customshare | customshare | events"
+  },
+  {
+    "Frame": "108",
+    "ID": "customshare",
+    "Flow": "Create event",
+    "Screen": "Share your link",
+    "Tap destinations": "liveO | inbox | copied"
+  },
+  {
+    "Frame": "109",
+    "ID": "cover",
+    "Flow": "Create event",
+    "Screen": "Event cover",
+    "Tap destinations": "info | inbox | info | info"
+  },
+  {
+    "Frame": "110",
+    "ID": "types",
+    "Flow": "Create event",
+    "Screen": "Venue type",
+    "Tap destinations": "place | inbox | placeO | place | privateplace | place"
+  },
+  {
+    "Frame": "111",
+    "ID": "privateplace",
+    "Flow": "Create event",
+    "Screen": "Private venue",
+    "Tap destinations": "types | inbox | seats"
+  },
+  {
+    "Frame": "112",
+    "ID": "arrival",
+    "Flow": "Create event",
+    "Screen": "Arrival details",
+    "Tap destinations": "place | inbox | place"
+  },
+  {
+    "Frame": "113",
+    "ID": "public",
+    "Flow": "Create event",
+    "Screen": "Public event",
+    "Tap destinations": "access | inbox | gifting | access"
+  },
+  {
+    "Frame": "114",
+    "ID": "unlisted",
+    "Flow": "Create event",
+    "Screen": "Unlisted event",
+    "Tap destinations": "access | inbox | gifting | access"
+  },
+  {
+    "Frame": "115",
+    "ID": "inviteonly",
+    "Flow": "Create event",
+    "Screen": "Invite only",
+    "Tap destinations": "access | inbox | gifting | access"
+  },
+  {
+    "Frame": "116",
+    "ID": "giftOff",
+    "Flow": "Create event",
+    "Screen": "No gift exchange",
+    "Tap destinations": "gifting | inbox | gifting | nogift"
+  },
+  {
+    "Frame": "117",
+    "ID": "nogift",
+    "Flow": "Create event",
+    "Screen": "Review gathering",
+    "Tap destinations": "giftOff | inbox | live"
+  },
+  {
+    "Frame": "118",
+    "ID": "manage",
+    "Flow": "Manage",
+    "Screen": "Christmas Table",
+    "Tap destinations": "host | inbox | edit | invites | guests | draw | checkin | stats | stop | host"
+  },
+  {
+    "Frame": "119",
+    "ID": "edit",
+    "Flow": "Manage",
+    "Screen": "Edit gathering",
+    "Tap destinations": "manage | inbox | change | gifting | manage"
+  },
+  {
+    "Frame": "120",
+    "ID": "change",
+    "Flow": "Manage",
+    "Screen": "Notify guests",
+    "Tap destinations": "edit | inbox | manage"
+  },
+  {
+    "Frame": "121",
+    "ID": "invites",
+    "Flow": "Manage",
+    "Screen": "Invitations",
+    "Tap destinations": "manage | inbox | share | makeinvite | revoke | manage"
+  },
+  {
+    "Frame": "122",
+    "ID": "makeinvite",
+    "Flow": "Manage",
+    "Screen": "New invitation",
+    "Tap destinations": "invites | inbox | invite"
+  },
+  {
+    "Frame": "123",
+    "ID": "revoke",
+    "Flow": "Manage",
+    "Screen": "Revoke invitation?",
+    "Tap destinations": "invites | inbox | invites | invites"
+  },
+  {
+    "Frame": "124",
+    "ID": "guests",
+    "Flow": "Manage",
+    "Screen": "Guest list",
+    "Tap destinations": "manage | inbox | admit | already | checkin"
+  },
+  {
+    "Frame": "125",
+    "ID": "checkin",
+    "Flow": "Manage",
+    "Screen": "Check in guests",
+    "Tap destinations": "manage | inbox | admit | already | manage"
+  },
+  {
+    "Frame": "126",
+    "ID": "admit",
+    "Flow": "Manage",
+    "Screen": "Admit Neha P.?",
+    "Tap destinations": "checkin | inbox | admitted | checkin"
+  },
+  {
+    "Frame": "127",
+    "ID": "admitted",
+    "Flow": "Manage",
+    "Screen": "Welcome, Neha!",
+    "Tap destinations": "checkin | checkin"
+  },
+  {
+    "Frame": "128",
+    "ID": "already",
+    "Flow": "Manage",
+    "Screen": "Already checked in",
+    "Tap destinations": "checkin | checkin"
+  },
+  {
+    "Frame": "129",
+    "ID": "stats",
+    "Flow": "Manage",
+    "Screen": "Event statistics",
+    "Tap destinations": "manage | inbox | manage"
+  },
+  {
+    "Frame": "130",
+    "ID": "draw",
+    "Flow": "Manage",
+    "Screen": "Draw names",
+    "Tap destinations": "manage | inbox | confirmdraw"
+  },
+  {
+    "Frame": "131",
+    "ID": "confirmdraw",
+    "Flow": "Manage",
+    "Screen": "Draw for 40 people?",
+    "Tap destinations": "draw | inbox | drawn | draw"
+  },
+  {
+    "Frame": "132",
+    "ID": "drawn",
+    "Flow": "Manage",
+    "Screen": "Names drawn",
+    "Tap destinations": "drawstatus | drawstatus"
+  },
+  {
+    "Frame": "133",
+    "ID": "drawstatus",
+    "Flow": "Manage",
+    "Screen": "Exchange status",
+    "Tap destinations": "manage | inbox | backup | manage"
+  },
+  {
+    "Frame": "134",
+    "ID": "backup",
+    "Flow": "Manage",
+    "Screen": "Backup gift",
+    "Tap destinations": "drawstatus | inbox | drawstatus"
+  },
+  {
+    "Frame": "135",
+    "ID": "spare",
+    "Flow": "Manage",
+    "Screen": "A surprise for you",
+    "Tap destinations": "plans | inbox | ticket"
+  },
+  {
+    "Frame": "136",
+    "ID": "stop",
+    "Flow": "Manage",
+    "Screen": "Cancel gathering?",
+    "Tap destinations": "manage | inbox | stopped | manage"
+  },
+  {
+    "Frame": "137",
+    "ID": "stopped",
+    "Flow": "Manage",
+    "Screen": "Event cancelled",
+    "Tap destinations": "events | events"
+  },
+  {
+    "Frame": "138",
+    "ID": "admin",
+    "Flow": "Admin",
+    "Screen": "Platform overview",
+    "Tap destinations": "menu | users | organizers | orgs | aevents | reviews | reports | revenue | admin | reviews | reports | menu"
+  },
+  {
+    "Frame": "139",
+    "ID": "menu",
+    "Flow": "Admin",
+    "Screen": "Admin menu",
+    "Tap destinations": "admin | organizers | orgs | aevents | users | abook | reviews | reports | audit | revenue | alog | admin | reviews | reports | menu"
+  },
+  {
+    "Frame": "140",
+    "ID": "organizers",
+    "Flow": "Admin",
+    "Screen": "Organizers",
+    "Tap destinations": "menu | menu | afilter | account | review | restore | page2 | admin | reviews | reports | menu"
+  },
+  {
+    "Frame": "141",
+    "ID": "orgs",
+    "Flow": "Admin",
+    "Screen": "Organizations",
+    "Tap destinations": "menu | menu | afilter | orgdetail | page2 | admin | reviews | reports | menu"
+  },
+  {
+    "Frame": "142",
+    "ID": "aevents",
+    "Flow": "Admin",
+    "Screen": "Events",
+    "Tap destinations": "menu | menu | afilter | inspect0 | inspect1 | inspect2 | page2 | admin | reviews | reports | menu"
+  },
+  {
+    "Frame": "143",
+    "ID": "users",
+    "Flow": "Admin",
+    "Screen": "Users",
+    "Tap destinations": "menu | menu | afilter | page2 | admin | reviews | reports | menu"
+  },
+  {
+    "Frame": "144",
+    "ID": "abook",
+    "Flow": "Admin",
+    "Screen": "Bookings",
+    "Tap destinations": "menu | menu | afilter | record | recordN | recordC | page2 | admin | reviews | reports | menu"
+  },
+  {
+    "Frame": "145",
+    "ID": "reviews",
+    "Flow": "Admin",
+    "Screen": "Host reviews",
+    "Tap destinations": "menu | menu | review | admin | reviews | reports | menu"
+  },
+  {
+    "Frame": "146",
+    "ID": "reports",
+    "Flow": "Admin",
+    "Screen": "Event reports",
+    "Tap destinations": "menu | menu | case | admin | reviews | reports | menu"
+  },
+  {
+    "Frame": "147",
+    "ID": "audit",
+    "Flow": "Admin",
+    "Screen": "Audit history",
+    "Tap destinations": "menu | menu | log | admin | reviews | reports | menu"
+  },
+  {
+    "Frame": "148",
+    "ID": "page2",
+    "Flow": "Admin",
+    "Screen": "More results",
+    "Tap destinations": "menu | menu | menu"
+  },
+  {
+    "Frame": "149",
+    "ID": "afilter",
+    "Flow": "Admin",
+    "Screen": "Filters",
+    "Tap destinations": "menu | menu | users"
+  },
+  {
+    "Frame": "150",
+    "ID": "review",
+    "Flow": "Admin",
+    "Screen": "Review Neha P.",
+    "Tap destinations": "reviews | menu | decision | reject"
+  },
+  {
+    "Frame": "151",
+    "ID": "reject",
+    "Flow": "Admin",
+    "Screen": "Reason for rejection",
+    "Tap destinations": "review | menu | decision"
+  },
+  {
+    "Frame": "152",
+    "ID": "decision",
+    "Flow": "Admin",
+    "Screen": "Decision recorded",
+    "Tap destinations": "reviews | reviews"
+  },
+  {
+    "Frame": "153",
+    "ID": "orgdetail",
+    "Flow": "Admin",
+    "Screen": "Kochi Table Club",
+    "Tap destinations": "orgs | menu | account | aevents | admin | reviews | reports | menu"
+  },
+  {
+    "Frame": "154",
+    "ID": "account",
+    "Flow": "Admin",
+    "Screen": "Account details",
+    "Tap destinations": "users | menu | orgdetail | suspend"
+  },
+  {
+    "Frame": "155",
+    "ID": "inspect0",
+    "Flow": "Admin",
+    "Screen": "Christmas Table",
+    "Tap destinations": "aevents | menu | account | abook | hide | aevents"
+  },
+  {
+    "Frame": "156",
+    "ID": "record",
+    "Flow": "Admin",
+    "Screen": "Booking record",
+    "Tap destinations": "abook | menu | admin | reviews | reports | menu"
+  },
+  {
+    "Frame": "157",
+    "ID": "inspect1",
+    "Flow": "Admin",
+    "Screen": "Midnight on the Roof",
+    "Tap destinations": "aevents | menu | account | abook | hide | aevents"
+  },
+  {
+    "Frame": "158",
+    "ID": "recordN",
+    "Flow": "Admin",
+    "Screen": "Booking record",
+    "Tap destinations": "abook | menu | admin | reviews | reports | menu"
+  },
+  {
+    "Frame": "159",
+    "ID": "inspect2",
+    "Flow": "Admin",
+    "Screen": "Sunday Coffee Club",
+    "Tap destinations": "aevents | menu | account | abook | hide | aevents"
+  },
+  {
+    "Frame": "160",
+    "ID": "recordC",
+    "Flow": "Admin",
+    "Screen": "Booking record",
+    "Tap destinations": "abook | menu | admin | reviews | reports | menu"
+  },
+  {
+    "Frame": "161",
+    "ID": "suspend",
+    "Flow": "Admin",
+    "Screen": "Suspend account",
+    "Tap destinations": "menu | menu | suspended | menu"
+  },
+  {
+    "Frame": "162",
+    "ID": "hide",
+    "Flow": "Admin",
+    "Screen": "Suspend event",
+    "Tap destinations": "menu | menu | suspended | menu"
+  },
+  {
+    "Frame": "163",
+    "ID": "restore",
+    "Flow": "Admin",
+    "Screen": "Restore access",
+    "Tap destinations": "menu | menu | restored | menu"
+  },
+  {
+    "Frame": "164",
+    "ID": "case",
+    "Flow": "Admin",
+    "Screen": "Venue report",
+    "Tap destinations": "reports | menu | inspect0 | resolved | hide"
+  },
+  {
+    "Frame": "165",
+    "ID": "log",
+    "Flow": "Admin",
+    "Screen": "Audit entry",
+    "Tap destinations": "audit | menu | admin | reviews | reports | menu"
+  },
+  {
+    "Frame": "166",
+    "ID": "revenue",
+    "Flow": "Admin",
+    "Screen": "Demo revenue",
+    "Tap destinations": "menu | menu | admin | reviews | reports | menu"
+  },
+  {
+    "Frame": "167",
+    "ID": "capacity",
+    "Flow": "System states",
+    "Screen": "Check your capacity",
+    "Tap destinations": "edit | edit"
+  },
+  {
+    "Frame": "168",
+    "ID": "noevents",
+    "Flow": "System states",
+    "Screen": "Nothing nearby yet",
+    "Tap destinations": "filter | filter"
+  },
+  {
+    "Frame": "169",
+    "ID": "offline",
+    "Flow": "System states",
+    "Screen": "Connection lost",
+    "Tap destinations": "plans | plans"
+  },
+  {
+    "Frame": "170",
+    "ID": "denied",
+    "Flow": "System states",
+    "Screen": "Access restricted",
+    "Tap destinations": "profile | profile"
+  },
+  {
+    "Frame": "171",
+    "ID": "small",
+    "Flow": "System states",
+    "Screen": "Two participants",
+    "Tap destinations": "confirmdraw | confirmdraw"
+  },
+  {
+    "Frame": "172",
+    "ID": "few",
+    "Flow": "System states",
+    "Screen": "Too few participants",
+    "Tap destinations": "manage | manage"
+  },
+  {
+    "Frame": "173",
+    "ID": "autherror",
+    "Flow": "System states",
+    "Screen": "Sign-in failed",
+    "Tap destinations": "login | login"
+  },
+  {
+    "Frame": "174",
+    "ID": "paused",
+    "Flow": "System states",
+    "Screen": "Listing paused",
+    "Tap destinations": "home | home"
+  },
+  {
+    "Frame": "175",
+    "ID": "loading",
+    "Flow": "System states",
+    "Screen": "Loading gatherings",
+    "Tap destinations": "home | plans | host | profile"
+  },
+  {
+    "Frame": "176",
+    "ID": "theme0",
+    "Flow": "Design kit",
+    "Screen": "Christmas palette",
+    "Tap destinations": "new | theme1"
+  },
+  {
+    "Frame": "177",
+    "ID": "theme1",
+    "Flow": "Design kit",
+    "Screen": "New Year palette",
+    "Tap destinations": "newN | theme2"
+  },
+  {
+    "Frame": "178",
+    "ID": "theme2",
+    "Flow": "Design kit",
+    "Screen": "Coffee palette",
+    "Tap destinations": "newC | theme3"
+  },
+  {
+    "Frame": "179",
+    "ID": "theme3",
+    "Flow": "Design kit",
+    "Screen": "Custom palette",
+    "Tap destinations": "newO | theme0"
+  },
+  {
+    "Frame": "180",
+    "ID": "type",
+    "Flow": "Design kit",
+    "Screen": "Typography & icons",
+    "Tap destinations": "theme0"
+  },
+  {
+    "Frame": "181",
+    "ID": "noexchange",
+    "Flow": "Booking states",
+    "Screen": "Christmas Table",
+    "Tap destinations": "plans | inbox | prefs | plans | cancel"
+  },
+  {
+    "Frame": "182",
+    "ID": "matchedpass",
+    "Flow": "Booking states",
+    "Screen": "Pass after the draw",
+    "Tap destinations": "plans | inbox | recipient | plans | cancel"
+  },
+  {
+    "Frame": "183",
+    "ID": "drawer",
+    "Flow": "Booking states",
+    "Screen": "Gift exchange",
+    "Tap destinations": "plans | inbox | prefs | noexchange"
+  },
+  {
+    "Frame": "184",
+    "ID": "checkaddress",
+    "Flow": "Booking states",
+    "Screen": "Review before booking",
+    "Tap destinations": "invite | inbox | private"
+  },
+  {
+    "Frame": "185",
+    "ID": "resolved",
+    "Flow": "Moderation",
+    "Screen": "Report resolved",
+    "Tap destinations": "reports | reports"
+  },
+  {
+    "Frame": "186",
+    "ID": "suspended",
+    "Flow": "Moderation",
+    "Screen": "Access suspended",
+    "Tap destinations": "admin | admin"
+  },
+  {
+    "Frame": "187",
+    "ID": "restored",
+    "Flow": "Moderation",
+    "Screen": "Access restored",
+    "Tap destinations": "admin | admin"
+  },
+  {
+    "Frame": "188",
+    "ID": "giftOnN",
+    "Flow": "Moderation",
+    "Screen": "Add a gift exchange",
+    "Tap destinations": "giftingN | inbox | giftconfirmN"
+  },
+  {
+    "Frame": "189",
+    "ID": "giftconfirmN",
+    "Flow": "Moderation",
+    "Screen": "Review gathering",
+    "Tap destinations": "giftOnN | inbox | liveN"
+  },
+  {
+    "Frame": "190",
+    "ID": "giftOnC",
+    "Flow": "Moderation",
+    "Screen": "Add a gift exchange",
+    "Tap destinations": "giftingC | inbox | giftconfirmC"
+  },
+  {
+    "Frame": "191",
+    "ID": "giftconfirmC",
+    "Flow": "Moderation",
+    "Screen": "Review gathering",
+    "Tap destinations": "giftOnC | inbox | liveC"
+  },
+  {
+    "Frame": "192",
+    "ID": "giftOnO",
+    "Flow": "Moderation",
+    "Screen": "Add a gift exchange",
+    "Tap destinations": "giftingO | inbox | giftconfirmO"
+  },
+  {
+    "Frame": "193",
+    "ID": "giftconfirmO",
+    "Flow": "Moderation",
+    "Screen": "Review gathering",
+    "Tap destinations": "giftOnO | inbox | liveO"
+  }
+]

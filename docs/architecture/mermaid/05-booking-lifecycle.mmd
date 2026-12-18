@@ -1,0 +1,12 @@
+stateDiagram-v2
+  [*] --> CONFIRMED: Free booking
+  [*] --> HELD: Priced demo booking
+  HELD --> CONFIRMED: Simulated success before expiry
+  HELD --> EXPIRED: Database deadline
+  HELD --> CANCELLED: Failure or cancellation
+  CONFIRMED --> CANCELLED: Eligible cancellation
+  EXPIRED --> [*]
+  CANCELLED --> [*]
+  note right of EXPIRED
+    Rebooking creates a new attempt.
+  end note

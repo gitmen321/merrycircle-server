@@ -1,0 +1,13 @@
+flowchart TD
+  Seat[Confirmed booking] --> Enroll[Optional private enrollment]
+  Enroll --> Deadline[Enrollment closes]
+  Deadline --> Draw[Host requests draw]
+  Draw --> Lock[Lock and validate]
+  Lock --> Existing{Already drawn?}
+  Existing -->|Yes| Return[Return completed state]
+  Existing -->|No| Assign[Secure shuffle and atomic cyclic assignments]
+  Assign --> Reveal[Giver activates reveal]
+  Reveal --> Recipient[Fetch only own recipient]
+  Recipient --> Withdraw[Withdrawal]
+  Withdraw --> Preserve[Preserve mapping and create safe notices]
+  Preserve --> Manual[Manual host intervention]

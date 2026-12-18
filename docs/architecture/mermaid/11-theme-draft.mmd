@@ -1,0 +1,11 @@
+flowchart LR
+  Theme[Choose curated theme] --> Form[Shared wizard form]
+  Form --> Preview[Immediate scoped preview]
+  Form --> Draft[Versioned server draft]
+  Draft --> Resume[Reload or resume]
+  Resume --> Form
+  Draft --> Publish[Publish same event]
+  Publish --> Detail[Detail and invitation]
+  Detail --> Pass[Reservation checkout and pass]
+  Pass --> Gifts[Gift screens]
+  Publish --> Inspect[Host management and admin inspection]

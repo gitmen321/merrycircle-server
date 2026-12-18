@@ -1,0 +1,10 @@
+flowchart LR
+  UI[Shared UI and tokens] --> Web[Event React application]
+  UI --> Admin[Separate admin React application]
+  Web --> Proxy[Same-origin API proxy]
+  Admin --> Proxy
+  Proxy --> API[Custom FastAPI modular monolith]
+  API --> DB[(Supabase PostgreSQL)]
+  Worker[Separate Python worker] --> DB
+  API --> Logs[Redacted JSON logs]
+  Worker --> Logs
