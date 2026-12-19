@@ -41,12 +41,13 @@ async def context(request: Request, db: DB):
     now = await clock(db)
     user = None
     if session:
-        idle = timedelta(minutes=30) if kind == "admin" else timedelta(hours=24)
+        # User sessions keep their full seven-day absolute lifetime, including
+        # inactivity. Administrative sessions retain their shorter idle limit.
         if (
             session.kind != kind
             or session.revoked
             or session.expires_at <= now
-            or session.last_seen_at + idle <= now
+            or (kind == "admin" and session.last_seen_at + timedelta(minutes=30) <= now)
         ):
             session = None
         else:

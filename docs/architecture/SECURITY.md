@@ -2,7 +2,7 @@
 
 Argon2id; 256-bit opaque tokens stored as hashes; HttpOnly SameSite=Lax host-only cookies, Secure under HTTPS. Separate admin and participant cookies. Session rotation, revocation, CSRF token/header and exact Origin checks including authentication. Safe same-origin return paths only.
 
-Participant sessions: seven-day absolute, 24-hour idle. Admin: eight-hour absolute, 30-minute idle. Recovery: single-use short-lived token, operator offline identity check, session revocation. Email addresses remain unverified.
+Participant sessions: seven-day absolute lifetime, including inactivity; no shorter idle cutoff. Sign-out, recovery, suspension, and explicit revocation still apply. Admin: eight-hour absolute, 30-minute idle. Recovery: single-use short-lived token, operator offline identity check, session revocation. Email addresses remain unverified.
 
 Backend object/organization checks on every action; explicit response schemas prevent private field leaks. Gift result no-store, fetched on demand, component memory only. No sensitive URLs or notification bodies. Private invitations exchange fragments through redacted bodies.
 
