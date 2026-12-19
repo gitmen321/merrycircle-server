@@ -66,7 +66,7 @@ Copy the exported `openapi.json` to the frontend repository's `packages/api-clie
 
 ## Operations
 
-JSON logs rotate in `logs/` (10 MB × five). Error pages show request/support IDs. Logs exclude request bodies, query strings, credentials, contacts, addresses, and gift details. The admin Operations page lists failed jobs without their private payloads. Worker retries are bounded and reclaim expired leases.
+JSON logs rotate in `logs/` (10 MB × five). With `ENVIRONMENT=development`, error pages show technical field paths and request/support IDs. With `ENVIRONMENT=production`, validation uses readable field labels and safe messages; debug controls and IDs are hidden from the interface. Request IDs remain in response headers and server logs for correlation. Logs exclude request bodies, query strings, credentials, contacts, addresses, and gift details. The admin Operations page lists failed jobs without their private payloads. Worker retries are bounded and reclaim expired leases.
 
 Supabase project: `glvgrcfdonlrpckkkugz`, MerryCircle Development, Primary, ap-south-1. Demo_task was paused with explicit user authorization to free a free-tier slot. No other project was changed. No public deployment has occurred.
 

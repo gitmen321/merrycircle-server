@@ -37,3 +37,42 @@ def test_structured_logger_drops_unapproved_sensitive_keys():
     output = SafeJSON().format(record)
     assert "secret" not in output and "private" not in output
     assert json.loads(output)["request_id"] == "support-id"
+
+
+async def test_production_validation_hides_debug_paths_and_submitted_values(monkeypatch):
+    import json
+
+    from fastapi import Request
+    from fastapi.exceptions import RequestValidationError
+
+    from app.config import settings
+    from app.main import validation_error
+
+    request = Request({"type": "http"})
+    request.state.request_id = "debug-request-id"
+    error = RequestValidationError(
+        [
+            {
+                "loc": ("body", "venue", "map_link"),
+                "type": "value_error",
+                "msg": "Value error, Map link must use https",
+                "input": "private-submitted-value",
+            }
+        ]
+    )
+    monkeypatch.setattr(settings(), "environment", "production")
+    response = await validation_error(request, error)
+    body = json.loads(response.body)["error"]
+    assert response.status_code == 422
+    assert body["debug"] is False
+    assert "request_id" not in body
+    assert body["details"]["fields"] == [
+        {"field": "Map link", "message": "Enter a link starting with https://, or leave it empty."}
+    ]
+    assert "body.venue" not in response.body.decode()
+    assert "private-submitted-value" not in response.body.decode()
+    monkeypatch.setattr(settings(), "environment", "development")
+    debug = json.loads((await validation_error(request, error)).body)["error"]
+    assert debug["debug"] is True
+    assert debug["request_id"] == "debug-request-id"
+    assert debug["details"]["fields"][0]["field"] == "body.venue.map_link"
