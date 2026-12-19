@@ -1,0 +1,52 @@
+from functools import lru_cache
+from typing import Literal
+from urllib.parse import parse_qs, urlsplit
+
+from pydantic import Field, model_validator
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(env_file=".env", extra="ignore", hide_input_in_errors=True)
+    environment: Literal["development", "test", "production"] = "development"
+    database_url: str = ""
+    migration_database_url: str = ""
+    secret_key: str = ""
+    allowed_origins: list[str] = [
+        "http://localhost:5173",
+        "http://localhost:5174",
+        "http://127.0.0.1:5173",
+        "http://127.0.0.1:5174",
+    ]
+    cookie_secure: bool = False
+    hold_seconds: int = Field(600, ge=30, le=3600)
+    capacity_limit: int = Field(500, ge=1, le=100000)
+    platform_fee_bps: int = Field(0, ge=0, le=10000)
+    event_creation_fee_paise: Literal[0] = 0
+    public_review_required: bool = True
+    log_directory: str = "logs"
+    release: str = "local"
+
+    @model_validator(mode="after")
+    def production_safe(self):
+        if self.database_url and not self.database_url.startswith("postgresql+psycopg://"):
+            raise ValueError("Use a Supabase PostgreSQL psycopg URL; no local/SQLite fallback")
+        for value in (self.database_url, self.migration_database_url):
+            if value:
+                parsed = urlsplit(value.replace("postgresql+psycopg", "postgresql"))
+                if parsed.hostname in {"localhost", "127.0.0.1", "::1"}:
+                    raise ValueError("Local PostgreSQL is intentionally unsupported")
+                if parse_qs(parsed.query).get("sslmode", [""])[0] not in {
+                    "require",
+                    "verify-ca",
+                    "verify-full",
+                }:
+                    raise ValueError("Cloud PostgreSQL URLs must require TLS")
+        if self.environment == "production" and (len(self.secret_key) < 32 or not self.cookie_secure):
+            raise ValueError("Production requires a random SECRET_KEY and secure cookies")
+        return self
+
+
+@lru_cache
+def settings() -> Settings:
+    return Settings()

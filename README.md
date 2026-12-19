@@ -1,0 +1,73 @@
+# MerryCircle server
+
+Custom FastAPI backend for **MerryCircle — Come solo. Find your circle.** PostgreSQL runs only in Supabase. There is no local database, Docker dependency, real payment collection, or automated email.
+
+The separate React repository is [merrycircle-frontend](https://github.com/gitmen321/merrycircle-frontend). Keep sibling folders named `server` and `frontend` under your workspace for local contract synchronization.
+
+## Windows setup
+
+Python 3.12 is required. From this folder:
+
+```powershell
+python -m venv .tools
+.tools\Scripts\python.exe -m pip install uv==0.14.0
+.tools\Scripts\uv.exe sync --frozen
+Copy-Item .env.example .env
+```
+
+Do **not** overwrite an existing configured `.env`. On this machine it already contains the generated local credentials for the new MerryCircle project. Never commit or paste its contents into chat.
+
+For another machine, supply the runtime and migration URLs privately. The runtime login has CRUD on application tables, with append-only audit access. The migration login has CREATE only within application/test schemas, and owns tables it creates. Neither login can create databases/roles or administer the server. Use TLS. A session-pooler URL from the Supabase Connect dialog is appropriate on IPv4-only networks; copy its actual host rather than constructing it.
+
+```powershell
+.venv\Scripts\alembic.exe upgrade head
+.venv\Scripts\python.exe run.py
+```
+
+The Windows-safe runner explicitly uses the selector loop required by Psycopg. API: http://127.0.0.1:8000/docs. Health: `/health/live`, `/health/ready`.
+
+For this configured checkout, start with `.venv\Scripts\python.exe run.py`; installation, migration and seeding are not required again. Use this runner on Windows. A plain Uvicorn command can select a Proactor loop incompatible with Psycopg. Readiness fails within five seconds when the database cannot be reached; database operations also have connection, pool, statement and lock timeouts.
+
+Start the durable inbox worker in another terminal:
+
+```powershell
+.venv\Scripts\python.exe -m app.worker
+```
+
+## Development demo and operator actions
+
+```powershell
+.venv\Scripts\python.exe -m app.cli seed --batch pilot
+```
+
+Seeding is development-only, creates relative future dates, refuses an existing batch, and writes random credentials to `.local/demo-pilot.json`. These are synthetic accounts; the UI contains no default login. Use `accounts.admin` in the separate admin app. Use your own registered account for actual tester activity.
+
+```powershell
+.venv\Scripts\python.exe -m app.cli recover person@example.com
+.venv\Scripts\python.exe -m app.cli make-admin person@example.com
+```
+
+Recovery requires checking the tester offline first. Share `.local/recovery.txt` privately; it expires in 15 minutes. Admin promotion applies only to an existing account and is never selectable at registration.
+
+## Verify
+
+```powershell
+.venv\Scripts\python.exe -m pytest -m "not integration" -q
+$env:TEST_DATABASE_CONFIRM_ISOLATED='true'
+.venv\Scripts\python.exe -m pytest -q
+.venv\Scripts\ruff.exe check app tests
+.venv\Scripts\python.exe scripts/export-openapi.py
+.venv\Scripts\python.exe scripts/load-test.py --requests 12 --concurrency 3
+```
+
+Cloud tests use the dedicated `merrycircle_test` schema on this project and the migration login, never the application schema. Only test-schema tables are reset. They require explicit confirmation. Do not run multiple cloud suites against that shared test schema simultaneously. This schema isolation avoids a paid second project; it is a documented change from the original two-project preference.
+
+Copy the exported `openapi.json` to the frontend repository's `packages/api-client/openapi.json`, then regenerate types there. Do not edit generated frontend schemas by hand.
+
+## Operations
+
+JSON logs rotate in `logs/` (10 MB × five). Error pages show request/support IDs. Logs exclude request bodies, query strings, credentials, contacts, addresses, and gift details. The admin Operations page lists failed jobs without their private payloads. Worker retries are bounded and reclaim expired leases.
+
+Supabase project: `glvgrcfdonlrpckkkugz`, MerryCircle Development, Primary, ap-south-1. Demo_task was paused with explicit user authorization to free a free-tier slot. No other project was changed. No public deployment has occurred.
+
+See [implementation evidence](docs/evidence/STATUS.md), [product rules](docs/product/BUSINESS_RULES.md), [architecture](docs/architecture/ARCHITECTURE.md), and [API](openapi.json). Free-tier availability and cloud latency limit the pilot; no scale/SLA claim is made.
