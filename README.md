@@ -4,6 +4,8 @@ Custom FastAPI backend for **MerryCircle — Come solo. Find your circle.** Post
 
 The separate React repository is [merrycircle-frontend](https://github.com/gitmen321/merrycircle-frontend). Keep sibling folders named `server` and `frontend` under your workspace for local contract synchronization.
 
+Start with [the backend structure and dependency guide](docs/BACKEND_GUIDE.md) to understand each folder/file, request flow, authentication, rate limiting and cache policy. Routes are HTTP adapters; service classes contain the existing business actions.
+
 ## Windows setup
 
 Python 3.12 is required. From this folder:

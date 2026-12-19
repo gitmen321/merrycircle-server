@@ -10,12 +10,12 @@ import pytest_asyncio
 from sqlalchemy import create_engine
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
-from app import security
-from app.config import settings
-from app.db import Base, database
+from app.auth.passwords import digest, hasher
+from app.core import rate_limit as rate_limits
+from app.core.config import settings
+from app.database.connection import Base, database
+from app.database.models import Event, Organizer, Session, User, Venue
 from app.main import app
-from app.models import Event, Organizer, Session, User, Venue
-from app.security import digest, hasher
 
 
 def pytest_asyncio_loop_factories():
@@ -62,7 +62,7 @@ async def factory(prepared_cloud_schema, monkeypatch):
             yield db
 
     app.dependency_overrides[database] = test_database
-    monkeypatch.setattr(security, "rate_session_factory", lambda: rate_factory)
+    monkeypatch.setattr(rate_limits, "rate_session_factory", lambda: rate_factory)
     yield factory
     app.dependency_overrides.clear()
     await engine.dispose()

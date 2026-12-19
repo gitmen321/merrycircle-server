@@ -5,8 +5,8 @@ from uuid import UUID, uuid4
 import pytest
 from sqlalchemy import func, select
 
-from app.models import Assignment, Booking, Event, Invitation, Payment, Refund
-from app.security import digest
+from app.auth.passwords import digest
+from app.database.models import Assignment, Booking, Event, Invitation, Payment, Refund
 
 pytestmark = pytest.mark.integration
 
@@ -249,8 +249,8 @@ async def test_organization_boundaries_and_last_owner(world):
 
 
 async def test_duplicate_worker_and_interrupted_lease(world, monkeypatch):
-    from app import worker
-    from app.models import Job, Notification
+    from app.database.models import Job, Notification
+    from app.jobs import worker
 
     monkeypatch.setattr(worker, "session_factory", lambda: world["factory"])
     dedupe = f"test-notice:{uuid4()}"
@@ -281,7 +281,7 @@ async def test_duplicate_worker_and_interrupted_lease(world, monkeypatch):
 
 
 async def test_review_requires_admin_and_is_audited(world):
-    from app.models import Audit, Organizer, Review
+    from app.database.models import Audit, Organizer, Review
 
     async with world["factory"]() as db, db.begin():
         profile = await db.scalar(select(Organizer).where(Organizer.user_id == world["users"][0].id))
@@ -322,7 +322,7 @@ async def test_draft_retries_and_version_conflicts(world):
 async def test_invitation_creation_retry_stores_only_hash(world, monkeypatch):
     import secrets
 
-    from app.config import settings
+    from app.core.config import settings
 
     monkeypatch.setattr(settings(), "secret_key", secrets.token_urlsafe(48))
     path = f"/api/v1/events/{world['event'].id}/invitations"
@@ -373,8 +373,8 @@ async def test_many_accounts_compete_for_limited_seats(world):
 
     import httpx
 
+    from app.database.models import Session, User
     from app.main import app
-    from app.models import Session, User
 
     await configure(world, capacity=3)
     clients = []
@@ -449,7 +449,7 @@ async def test_booking_cancellation_races_with_gift_draw(world):
             select(func.count()).select_from(Assignment).where(Assignment.event_id == world["event"].id)
         )
         assert count in (0, 2)
-        from app.models import Enrollment
+        from app.database.models import Enrollment
 
         enrollment = await db.scalar(
             select(Enrollment).where(
@@ -460,7 +460,7 @@ async def test_booking_cancellation_races_with_gift_draw(world):
 
 
 async def test_manual_recovery_revokes_sessions_and_is_single_use(world):
-    from app.models import RecoveryToken
+    from app.database.models import RecoveryToken
 
     token = "private-recovery-token-" + str(uuid4())
     async with world["factory"]() as db, db.begin():

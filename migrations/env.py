@@ -4,9 +4,9 @@ from alembic import context
 from sqlalchemy import pool
 from sqlalchemy.ext.asyncio import create_async_engine
 
-from app.config import settings
-from app.db import Base
-from app import models  # noqa: F401
+from app.core.config import settings
+from app.database import models  # noqa: F401 - register all tables for Alembic metadata
+from app.database.connection import Base
 
 config = context.config
 url = settings().migration_database_url or settings().database_url

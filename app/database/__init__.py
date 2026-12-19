@@ -1,0 +1,1 @@
+"""MerryCircle database package."""

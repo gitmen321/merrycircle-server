@@ -2,8 +2,8 @@
 
 from sqlalchemy import func, select
 
-from .db import clock
-from .models import (
+from app.database.connection import clock
+from app.database.models import (
     Booking,
     CheckIn,
     Enrollment,

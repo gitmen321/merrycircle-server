@@ -7,10 +7,11 @@ from fastapi.encoders import jsonable_encoder
 from sqlalchemy import and_, func, or_, select, update
 from sqlalchemy.dialects.postgresql import insert
 
-from .config import settings
-from .db import clock
-from .errors import require
-from .models import (
+from app.auth.passwords import digest
+from app.core.config import settings
+from app.core.errors import require
+from app.database.connection import clock
+from app.database.models import (
     Assignment,
     Booking,
     CheckIn,
@@ -25,8 +26,7 @@ from .models import (
     User,
     Venue,
 )
-from .schemas import BookingView, EventView, VenueView
-from .security import digest
+from app.schemas.api import BookingView, EventView, VenueView
 
 
 async def managed(db, event: Event, user: User | None):

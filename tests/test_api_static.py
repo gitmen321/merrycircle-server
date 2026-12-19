@@ -21,7 +21,7 @@ def test_structured_logger_drops_unapproved_sensitive_keys():
     import json
     import logging
 
-    from app.observability import SafeJSON
+    from app.core.observability import SafeJSON
 
     record = logging.LogRecord(
         "merrycircle",
@@ -45,8 +45,8 @@ async def test_production_validation_hides_debug_paths_and_submitted_values(monk
     from fastapi import Request
     from fastapi.exceptions import RequestValidationError
 
-    from app.config import settings
-    from app.main import validation_error
+    from app.core.config import settings
+    from app.core.error_handlers import validation_error
 
     request = Request({"type": "http"})
     request.state.request_id = "debug-request-id"
@@ -81,8 +81,8 @@ async def test_production_validation_hides_debug_paths_and_submitted_values(monk
 async def test_optional_hosted_worker_starts_and_stops_with_api(monkeypatch):
     import asyncio
 
-    from app import worker
-    from app.config import settings
+    from app.core.config import settings
+    from app.jobs import worker
 
     started, stopped = asyncio.Event(), asyncio.Event()
 
@@ -102,8 +102,8 @@ async def test_optional_hosted_worker_starts_and_stops_with_api(monkeypatch):
 
 
 async def test_separate_worker_mode_does_not_start_an_api_worker(monkeypatch):
-    from app import worker
-    from app.config import settings
+    from app.core.config import settings
+    from app.jobs import worker
 
     async def forbidden():
         raise AssertionError("Standalone worker mode must not start another worker")
@@ -117,8 +117,8 @@ async def test_separate_worker_mode_does_not_start_an_api_worker(monkeypatch):
 def test_hosted_logging_uses_redacted_stdout(monkeypatch, capsys):
     import logging
 
-    from app.config import settings
-    from app.observability import configure
+    from app.core.config import settings
+    from app.core.observability import configure
 
     logger = logging.getLogger("merrycircle")
     monkeypatch.setattr(logger, "handlers", [])

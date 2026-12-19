@@ -1,11 +1,13 @@
 from collections.abc import AsyncIterator
 from functools import lru_cache
+from typing import Annotated
 
+from fastapi import Depends
 from sqlalchemy import MetaData, func, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 from sqlalchemy.orm import DeclarativeBase
 
-from .config import settings
+from app.core.config import settings
 
 
 class Base(DeclarativeBase):
@@ -38,7 +40,7 @@ def session_factory():
             "options": "-c statement_timeout=15000 -c lock_timeout=5000",
         },
     )
-    from .observability import track_slow_queries
+    from app.core.observability import track_slow_queries
 
     track_slow_queries(engine)
     return async_sessionmaker(engine, expire_on_commit=False)
@@ -67,3 +69,6 @@ async def database() -> AsyncIterator[AsyncSession]:
 
 async def clock(db: AsyncSession):
     return await db.scalar(select(func.clock_timestamp()))
+
+
+DB = Annotated[AsyncSession, Depends(database, scope="function")]

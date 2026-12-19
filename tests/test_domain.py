@@ -4,9 +4,9 @@ from types import SimpleNamespace
 import pytest
 from pydantic import ValidationError
 
-from app.domain import fee_paise, gift_cycle, validate_event
-from app.errors import DomainError
-from app.schemas import EventDraft, Registration
+from app.core.errors import DomainError
+from app.domain.rules import fee_paise, gift_cycle, validate_event
+from app.schemas.api import EventDraft, Registration
 
 
 @pytest.mark.parametrize("size", [2, 3, 4, 40, 50, 100])
@@ -65,7 +65,7 @@ def test_timing_validation():
 
 
 def test_configuration_rejects_local_or_unencrypted_databases():
-    from app.config import Settings
+    from app.core.config import Settings
 
     with pytest.raises(ValidationError):
         Settings(_env_file=None, database_url="postgresql+psycopg://u:p@localhost/db?sslmode=require")

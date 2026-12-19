@@ -1,6 +1,8 @@
 # Architecture
 
-Modular monolith: identity, organizations/reviews, events/invitations, bookings/payments, gifts, attendance, notifications/jobs, moderation/metrics/audit. Routes validate input and call services; services enforce authorization and own transactions. Separate AsyncSession per request/task.
+Modular monolith: identity, organizations/reviews, events/invitations, bookings/payments, gifts, attendance, notifications/jobs, moderation/metrics/audit. Routes validate input and call services; services enforce authorization and use the request transaction. The database dependency owns request commit/rollback. Separate AsyncSession per request/task.
+
+Source is organized into routes/, services/, auth/, database/, schemas/, domain/, core/, middleware/, jobs/ and commands/ under app/. Service classes use the request's existing transaction; database/connection.py owns the dependency transaction boundary. app/main.py only assembles the application. See [the full file map and dependency explanation](../BACKEND_GUIDE.md).
 
 Two React/Vite apps and shared UI/API-client packages. Local Vite proxies /api; future one HTTPS origin serves /, /admin, /api. No Supabase browser client or database credentials in JavaScript.
 

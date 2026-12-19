@@ -8,7 +8,7 @@ from pathlib import Path
 
 from sqlalchemy import event
 
-from .config import settings
+from app.core.config import settings
 
 request_id = ContextVar("request_id", default=None)
 

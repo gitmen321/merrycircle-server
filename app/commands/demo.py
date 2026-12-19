@@ -5,9 +5,9 @@ from datetime import timedelta
 
 from sqlalchemy import String, delete, select, update
 
-from .config import settings
-from .db import clock, session_factory
-from .models import (
+from app.core.config import settings
+from app.database.connection import clock, session_factory
+from app.database.models import (
     Assignment,
     Booking,
     CheckIn,

@@ -1,6 +1,6 @@
 import secrets
 
-from .errors import require
+from app.core.errors import require
 
 
 def fee_paise(ticket: int, bps: int) -> int:
@@ -17,7 +17,7 @@ def gift_cycle(ids: list):
 
 
 def validate_event(event, venue, now, publish=False, initial_publication=False):
-    from .config import settings
+    from app.core.config import settings
 
     require(
         event.capacity <= settings().capacity_limit,
