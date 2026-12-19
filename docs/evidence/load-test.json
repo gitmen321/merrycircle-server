@@ -1,0 +1,13 @@
+{
+  "workload": "GET public discovery, page_size=3, custom API to Supabase cloud PostgreSQL",
+  "client_environment": "Windows-11-10.0.26300-SP0",
+  "database_environment": "Supabase free development project ap-south-1",
+  "requests": 12,
+  "concurrency": 3,
+  "elapsed_seconds": 5.74,
+  "throughput_rps": 2.09,
+  "median_ms": 1019.07,
+  "p95_ms": 2320.13,
+  "errors": 0,
+  "error_rate": 0.0
+}

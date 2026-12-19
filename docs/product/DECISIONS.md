@@ -10,6 +10,6 @@
 - Manual gift draw, immutable cycle, snapshot interests, manual withdrawal intervention.
 - Curated covers/fonts; four themes; generated photos are fictional illustrations.
 - Self-declared adult eligibility; no category allocations or waitlist.
-- Private Gitmen321/merrycircle, local author and verified noreply address; no global Git changes.
+- Two private repositories, Gitmen321/merrycircle-server and Gitmen321/merrycircle-frontend, in sibling server/ and frontend/ folders; local author and verified noreply address; no global Git changes.
 
 Future real payments need provider webhook verification and explicit late-payment reconciliation/refunds. Future KYC needs signed status updates, minimal references, audit and revocation; never government document storage in this pilot.

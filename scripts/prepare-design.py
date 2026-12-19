@@ -10,7 +10,7 @@ with zipfile.ZipFile(ROOT / 'design_docs/MerryCircle-Figma.zip') as source:
     for item in source.namelist():
         name = item.removeprefix('MerryCircle/')
         if name.startswith(('Fonts/', 'Images/')):
-            target = ROOT / 'frontend/packages/ui/public' / name.lower()
+            target = ROOT / 'frontend/packages/ui/assets' / name.lower()
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_bytes(source.read(item))
     tokens = json.loads(source.read('MerryCircle/tokens.json'))
