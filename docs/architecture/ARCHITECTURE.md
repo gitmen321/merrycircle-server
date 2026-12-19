@@ -8,6 +8,8 @@ Supabase PostgreSQL requires TLS. This machine uses the working direct IPv6 conn
 
 Worker is a separate explicit Python process, not an API startup scheduler. PostgreSQL claiming, leases, bounded retries, dedupe and failed-job visibility.
 
+Render Free pilot exception: RUN_WORKER_IN_API=true starts the same durable worker as a supervised lifespan task in a single API process, with configurable polling and graceful cancellation. It is off by default. Free-service sleep pauses job execution; database-time booking expiry is still enforced in transactions. There is no paid worker or always-on delivery guarantee. See docs/HOSTING_RENDER_VERCEL.md.
+
 ![System](images/01-system.png)
 ![Ownership](images/03-ownership.png)
 ![Theme persistence](images/11-theme-draft.png)

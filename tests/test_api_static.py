@@ -76,3 +76,53 @@ async def test_production_validation_hides_debug_paths_and_submitted_values(monk
     assert debug["debug"] is True
     assert debug["request_id"] == "debug-request-id"
     assert debug["details"]["fields"][0]["field"] == "body.venue.map_link"
+
+
+async def test_optional_hosted_worker_starts_and_stops_with_api(monkeypatch):
+    import asyncio
+
+    from app import worker
+    from app.config import settings
+
+    started, stopped = asyncio.Event(), asyncio.Event()
+
+    async def fake_worker():
+        started.set()
+        try:
+            await asyncio.Event().wait()
+        finally:
+            stopped.set()
+
+    monkeypatch.setattr(settings(), "run_worker_in_api", True)
+    monkeypatch.setattr(worker, "run", fake_worker)
+    async with app.router.lifespan_context(app):
+        await asyncio.wait_for(started.wait(), timeout=1)
+        assert not stopped.is_set()
+    assert stopped.is_set()
+
+
+async def test_separate_worker_mode_does_not_start_an_api_worker(monkeypatch):
+    from app import worker
+    from app.config import settings
+
+    async def forbidden():
+        raise AssertionError("Standalone worker mode must not start another worker")
+
+    monkeypatch.setattr(settings(), "run_worker_in_api", False)
+    monkeypatch.setattr(worker, "run", forbidden)
+    async with app.router.lifespan_context(app):
+        pass
+
+
+def test_hosted_logging_uses_redacted_stdout(monkeypatch, capsys):
+    import logging
+
+    from app.config import settings
+    from app.observability import configure
+
+    logger = logging.getLogger("merrycircle")
+    monkeypatch.setattr(logger, "handlers", [])
+    monkeypatch.setattr(settings(), "log_to_stdout", True)
+    configure().info('{"code":"HOSTING_CHECK","password":"never-log-this"}')
+    output = capsys.readouterr().out
+    assert "HOSTING_CHECK" in output and "never-log-this" not in output

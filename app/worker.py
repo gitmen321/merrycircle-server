@@ -2,12 +2,14 @@ import asyncio
 import json
 import logging
 import sys
+import time
 from datetime import timedelta
 from uuid import UUID
 
 from sqlalchemy import delete, or_, select, update
 from sqlalchemy.dialects.postgresql import insert
 
+from .config import settings
 from .db import clock, session_factory
 from .models import (
     Assignment,
@@ -88,6 +90,7 @@ async def tick():
                     logger.warning(
                         json.dumps({"code": "WORKER_RETRY", "job_id": str(job.id), "attempt": job.attempts})
                     )
+    return bool(job_id)
 
 
 async def maintenance():
@@ -147,16 +150,17 @@ async def run():
 
     configure("worker.log")
 
-    counter = 0
+    next_maintenance = 0.0
     while True:
+        processed = False
         try:
-            await tick()
-            if counter % 30 == 0:
+            processed = await tick()
+            if time.monotonic() >= next_maintenance:
                 await maintenance()
+                next_maintenance = time.monotonic() + 30
         except Exception as exc:
             logger.error(json.dumps({"code": "WORKER_UNAVAILABLE", "error_type": type(exc).__name__}))
-        counter += 1
-        await asyncio.sleep(1)
+        await asyncio.sleep(0 if processed else settings().worker_poll_seconds)
 
 
 if __name__ == "__main__":

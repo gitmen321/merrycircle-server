@@ -49,12 +49,18 @@ class SafeJSON(logging.Formatter):
 def configure(filename="server.log"):
     logger = logging.getLogger("merrycircle")
     logger.setLevel(logging.INFO)
+    logger.propagate = False
     if not logger.handlers:
-        directory = Path(settings().log_directory)
-        directory.mkdir(parents=True, exist_ok=True)
-        handler = RotatingFileHandler(
-            directory / filename, maxBytes=10 * 1024 * 1024, backupCount=5, encoding="utf-8"
-        )
+        if settings().log_to_stdout:
+            import sys
+
+            handler = logging.StreamHandler(sys.stdout)
+        else:
+            directory = Path(settings().log_directory)
+            directory.mkdir(parents=True, exist_ok=True)
+            handler = RotatingFileHandler(
+                directory / filename, maxBytes=10 * 1024 * 1024, backupCount=5, encoding="utf-8"
+            )
         handler.setFormatter(SafeJSON())
         logger.addHandler(handler)
     return logger

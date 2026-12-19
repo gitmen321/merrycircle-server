@@ -2,6 +2,7 @@ import asyncio
 import json
 import time
 import traceback
+from contextlib import asynccontextmanager, suppress
 from datetime import UTC, datetime
 from uuid import uuid4
 
@@ -24,10 +25,28 @@ from .routes_identity import router as identity_router
 
 logger = configure()
 
+
+@asynccontextmanager
+async def lifespan(app):
+    task = None
+    if settings().run_worker_in_api:
+        from .worker import run
+
+        task = asyncio.create_task(run(), name="merrycircle-inbox-worker")
+    try:
+        yield
+    finally:
+        if task:
+            task.cancel()
+            with suppress(asyncio.CancelledError):
+                await task
+
+
 app = FastAPI(
     title="MerryCircle API",
     version="0.1.0",
     description="Custom backend. Payments and host review are simulations.",
+    lifespan=lifespan,
 )
 for router in [identity_router, events_router, bookings_router, gifts_router, admin_router]:
     app.include_router(router)

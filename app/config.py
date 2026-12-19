@@ -26,6 +26,9 @@ class Settings(BaseSettings):
     public_review_required: bool = True
     log_directory: str = "logs"
     release: str = "local"
+    run_worker_in_api: bool = False
+    worker_poll_seconds: int = Field(1, ge=1, le=60)
+    log_to_stdout: bool = False
 
     @model_validator(mode="after")
     def production_safe(self):

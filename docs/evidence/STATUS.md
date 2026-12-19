@@ -22,3 +22,9 @@ Payments, refunds and organizer review are labelled simulations. Recovery is ope
 ## Limits
 
 Automated mobile checks cover widths 320/390/768/1280; these do not replace testing on actual phones or a manual screen-reader audit. GitHub integration tests need a private TEST_DATABASE_URL secret and otherwise explicitly report that cloud tests were skipped. No cloud CI result is claimed here. Database and seed files under .env/.local contain private local configuration and are excluded from Git.
+
+## Hosting preparation, 19 December 2026
+
+Render Free Blueprint and Vercel configuration are prepared, with an optional API-lifespan worker, configurable idle polling and redacted stdout logging. Latest regression run: 42 backend tests passed; seven frontend component tests and TypeScript passed; both builds plus the combined dist/site package passed. The Vercel file validated against the official JSON schema. A Chrome rehearsal of the built package passed web/admin direct links and refreshes, static asset delivery, separate HttpOnly cookies through a local API proxy, and anonymous admin denial. Missing, HTTP and trailing-slash routing origins were rejected by the hosting packaging check.
+
+These checks are local. Render/Vercel accounts, actual assigned URLs, session-pooler credentials on Render, browser cookies on deployed HTTPS, preview protection and real free-tier sleep/wake behavior still need the guide's live acceptance checks. No cloud service was created or published. Three PDFs (6-page user/organizer, 4-page admin, 5-page hosting) were generated and every page rendered and visually inspected; their editable sources and rebuild script are committed.

@@ -71,3 +71,9 @@ JSON logs rotate in `logs/` (10 MB × five). With `ENVIRONMENT=development`, err
 Supabase project: `glvgrcfdonlrpckkkugz`, MerryCircle Development, Primary, ap-south-1. Demo_task was paused with explicit user authorization to free a free-tier slot. No other project was changed. No public deployment has occurred.
 
 See [implementation evidence](docs/evidence/STATUS.md), [product rules](docs/product/BUSINESS_RULES.md), [architecture](docs/architecture/ARCHITECTURE.md), and [API](openapi.json). Free-tier availability and cloud latency limit the pilot; no scale/SLA claim is made.
+
+## Hosting and workflow guides
+
+Follow [Render + Vercel setup](docs/HOSTING_RENDER_VERCEL.md). `render.yaml` declares one free Python service; use the existing Supabase database. An optional worker in the API process is enabled only for the hosted pilot; one process is required, and free-service sleep pauses jobs. Local separate-worker behavior remains the default. `LOG_TO_STDOUT=true` sends safe structured logs to Render.
+
+Plain-language, happy/unhappy-path PDFs are in [output/pdf](output/pdf), with editable sources in [docs/workflows](docs/workflows). The separate hosting PDF includes all environment settings and launch checks. Rebuild with `python scripts/build-guides.py` after installing the isolated document-tool dependencies described in that script. These tools are not backend dependencies.
