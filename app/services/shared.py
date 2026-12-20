@@ -15,6 +15,7 @@ from app.database.models import (
     Assignment,
     Booking,
     CheckIn,
+    CoverAsset,
     Enrollment,
     Event,
     Idempotency,
@@ -126,6 +127,8 @@ async def invalidate_holds(db, event):
 
 
 async def event_view(db, event, user=None, admin_private=False):
+    from app.services.cloudinary import delivery
+
     now = await clock(db)
     manager = await managed(db, event, user)
     confirmed = await db.scalar(
@@ -149,7 +152,20 @@ async def event_view(db, event, user=None, admin_private=False):
     host = await db.get(User, event.owner_id)
     profile = await db.scalar(select(Organizer).where(Organizer.user_id == event.owner_id))
     fields = {name: getattr(event, name) for name in EventView.model_fields if hasattr(event, name)}
+    illustration = event.cover_asset_id in {"photo0", "photo1", "photo2", "photo3"}
+    if illustration:
+        cover_url, cover_srcset = delivery(event.cover_asset_id, 1797764868)
+    else:
+        asset = await db.get(CoverAsset, UUID(event.cover_asset_id))
+        cover_url, cover_srcset = (
+            delivery(asset.public_id, asset.provider_version)
+            if asset and asset.state == "READY"
+            else (None, None)
+        )
     fields.update(
+        cover_url=cover_url,
+        cover_srcset=cover_srcset,
+        cover_is_illustration=illustration,
         status="COMPLETED"
         if event.status == "PUBLISHED" and event.ends_at and event.ends_at <= now
         else event.status,

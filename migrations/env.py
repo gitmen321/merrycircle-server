@@ -26,7 +26,12 @@ def configure(connection):
 
 
 async def online():
-    engine = create_async_engine(url, poolclass=pool.NullPool, hide_parameters=True)
+    engine = create_async_engine(
+        url,
+        poolclass=pool.NullPool,
+        hide_parameters=True,
+        connect_args={"connect_timeout": 8, "options": "-c lock_timeout=5000 -c statement_timeout=30000"},
+    )
     async with engine.connect() as connection:
         await connection.run_sync(configure)
     await engine.dispose()

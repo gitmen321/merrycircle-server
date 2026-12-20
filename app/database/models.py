@@ -76,6 +76,21 @@ class Organizer(Record, Base):
     )
 
 
+class CoverAsset(Record, Base):
+    __tablename__ = "cover_assets"
+    owner_id: Mapped[UUID] = mapped_column(fk("users"), index=True)
+    event_id: Mapped[UUID | None] = mapped_column(fk("events"), index=True)
+    public_id: Mapped[str] = mapped_column(String(200), unique=True)
+    state: Mapped[str] = mapped_column(String(16), default="PENDING")
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    provider_version: Mapped[int | None] = mapped_column(Integer)
+    width: Mapped[int | None] = mapped_column(Integer)
+    height: Mapped[int | None] = mapped_column(Integer)
+    bytes: Mapped[int | None] = mapped_column(Integer)
+    format: Mapped[str | None] = mapped_column(String(12))
+    __table_args__ = (CheckConstraint("state IN ('PENDING','READY')", name="state"),)
+
+
 class Review(Record, Base):
     __tablename__ = "organizer_reviews"
     organizer_id: Mapped[UUID] = mapped_column(fk("organizer_profiles"), index=True)
@@ -116,7 +131,7 @@ class Event(Record, Base):
     description: Mapped[str] = mapped_column(Text, default="")
     category: Mapped[str] = mapped_column(String(40), default="custom")
     theme: Mapped[str] = mapped_column(String(16), default="custom", server_default="custom")
-    cover_asset_id: Mapped[str] = mapped_column(String(16), default="photo0")
+    cover_asset_id: Mapped[str] = mapped_column(String(64), default="photo0")
     focal_x: Mapped[float] = mapped_column(default=0.5)
     focal_y: Mapped[float] = mapped_column(default=0.5)
     status: Mapped[str] = mapped_column(String(16), default="DRAFT", index=True)

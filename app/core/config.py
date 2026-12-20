@@ -2,7 +2,7 @@ from functools import lru_cache
 from typing import Literal
 from urllib.parse import parse_qs, urlsplit
 
-from pydantic import Field, model_validator
+from pydantic import Field, SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -29,9 +29,18 @@ class Settings(BaseSettings):
     run_worker_in_api: bool = False
     worker_poll_seconds: int = Field(1, ge=1, le=60)
     log_to_stdout: bool = False
+    cloudinary_cloud_name: str = "dsupae09p"
+    cloudinary_api_key: SecretStr = SecretStr("")
+    cloudinary_api_secret: SecretStr = SecretStr("")
+    cloudinary_upload_preset: str = "merrycircle_covers"
+    cloudinary_cover_folder: str = ""
 
     @model_validator(mode="after")
     def production_safe(self):
+        if not self.cloudinary_cover_folder:
+            self.cloudinary_cover_folder = (
+                f"merrycircle/{'prod' if self.environment == 'production' else 'dev'}/covers"
+            )
         if self.database_url and not self.database_url.startswith("postgresql+psycopg://"):
             raise ValueError("Use a Supabase PostgreSQL psycopg URL; no local/SQLite fallback")
         for value in (self.database_url, self.migration_database_url):

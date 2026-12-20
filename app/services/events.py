@@ -9,6 +9,7 @@ from app.database.models import Booking, Event, Membership, Organizer, Report, U
 from app.domain.rules import validate_event
 from app.schemas.api import EventDraft, EventUpdate, ReportInput, Result
 from app.services.base import BaseService
+from app.services.media import authorize_cover
 from app.services.shared import command, event_view, get_event, notify, occupied_predicate
 
 
@@ -152,12 +153,15 @@ class EventsService(BaseService):
                 403,
             )
             await organization_permission(db, data.organization_id, user)
+            cover = await authorize_cover(db, data.cover_asset_id, user)
             values = data.model_dump(exclude={"venue"})
             event = Event(owner_id=user.id, **values)
             venue = Venue(**data.venue.model_dump())
             validate_event(event, venue, await clock(db))
             db.add(event)
             await db.flush()
+            if cover:
+                cover.event_id = event.id
             venue.event_id = event.id
             db.add(venue)
             await db.flush()
@@ -213,6 +217,11 @@ class EventsService(BaseService):
                     "Time zone cannot change after publication.",
                 )
             await organization_permission(db, fields.get("organization_id", event.organization_id), user)
+            cover = await authorize_cover(
+                db, fields.get("cover_asset_id", event.cover_asset_id), user, event.id
+            )
+            if cover:
+                cover.event_id = event.id
             now = await clock(db)
             occupied = await db.scalar(
                 select(func.count())

@@ -122,7 +122,9 @@ class EventDraft(Input):
     ] = "custom"
     theme: Theme = "custom"
     organization_id: UUID | None = None
-    cover_asset_id: Literal["photo0", "photo1", "photo2", "photo3"] = "photo0"
+    cover_asset_id: Annotated[
+        str, Field(pattern=r"^(photo[0-3]|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$")
+    ] = "photo0"
     focal_x: Annotated[float, Field(ge=0, le=1)] = 0.5
     focal_y: Annotated[float, Field(ge=0, le=1)] = 0.5
     city: Annotated[str, Field(max_length=100)] = ""
@@ -193,6 +195,9 @@ class EventView(BaseModel):
     category: str
     theme: Theme
     cover_asset_id: str
+    cover_url: str | None = None
+    cover_srcset: str | None = None
+    cover_is_illustration: bool = True
     focal_x: float
     focal_y: float
     city: str

@@ -7,6 +7,7 @@ from app.routes.events import router as events_router
 from app.routes.gifts import router as gifts_router
 from app.routes.health import router as health_router
 from app.routes.invitations import router as invitations_router
+from app.routes.media import router as media_router
 from app.routes.notifications import router as notifications_router
 from app.routes.organizations import router as organizations_router
 from app.routes.organizers import router as organizers_router
@@ -19,6 +20,7 @@ router.include_router(organizers_router)
 router.include_router(organizations_router)
 router.include_router(events_router)
 router.include_router(invitations_router)
+router.include_router(media_router)
 router.include_router(bookings_router)
 router.include_router(gifts_router)
 router.include_router(notifications_router)
