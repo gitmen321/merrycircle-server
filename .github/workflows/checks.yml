@@ -17,6 +17,12 @@ jobs:
       - run: uv sync --frozen
       - run: uv run ruff check app tests
       - run: uv run pytest -m 'not integration' -q
+      - name: Production dependency build and startup imports
+        env:
+          UV_PROJECT_ENVIRONMENT: .local/production-check
+        run: |
+          uv sync --frozen --no-dev
+          uv run --no-sync python -c "from app.main import app; from app.routes.health import required_schema_revision; assert app.title == 'MerryCircle API'; assert required_schema_revision(); print('Production app imports and migration files verified')"
       - run: uv run python scripts/export-openapi.py && git diff --exit-code openapi.json
       - name: Cloud PostgreSQL integration
         env:
