@@ -4171,6 +4171,11 @@
       },
       "GiftStatusView": {
         "properties": {
+          "confirmed_seat": {
+            "type": "boolean",
+            "title": "Confirmed Seat",
+            "default": false
+          },
           "enabled": {
             "type": "boolean",
             "title": "Enabled"

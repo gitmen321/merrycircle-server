@@ -8,7 +8,7 @@ from app.main import app
 from app.routes import health
 
 
-@pytest.mark.parametrize("revision,expected", [("0002", 200), ("0001", 503), (None, 503)])
+@pytest.mark.parametrize("revision,expected", [("0003", 200), ("0002", 200), ("0001", 503), (None, 503), ("unknown", 503)])
 async def test_readiness_checks_committed_migration_head(monkeypatch, revision, expected):
     db = AsyncMock()
     db.scalar.return_value = revision

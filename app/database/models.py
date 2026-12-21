@@ -359,3 +359,26 @@ class RateBucket(Base):
     key: Mapped[str] = mapped_column(String(64), primary_key=True)
     bucket: Mapped[int] = mapped_column(primary_key=True)
     count: Mapped[int] = mapped_column(default=1)
+
+
+# Keep metadata and the performance migration aligned for isolated test schemas.
+Index("events_admin_order", Event.created_at.desc(), Event.id)
+Index("events_status_order", Event.status, Event.created_at.desc(), Event.id)
+Index("events_host_order", Event.owner_id, Event.created_at.desc(), Event.id)
+Index("events_organization_order", Event.organization_id, Event.created_at.desc(), Event.id)
+Index(
+    "events_public_discovery",
+    Event.starts_at,
+    Event.id,
+    postgresql_where=text("status='PUBLISHED' AND visibility='PUBLIC' AND suspended=false"),
+)
+Index(
+    "events_public_city",
+    func.lower(Event.city),
+    Event.starts_at,
+    Event.id,
+    postgresql_where=text("status='PUBLISHED' AND visibility='PUBLIC' AND suspended=false"),
+)
+Index("bookings_event_state", Booking.event_id, Booking.state, Booking.hold_expires_at)
+Index("bookings_user_order", Booking.user_id, Booking.created_at.desc(), Booking.id)
+Index("notifications_user_order", Notification.user_id, Notification.created_at.desc(), Notification.id)

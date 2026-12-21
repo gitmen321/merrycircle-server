@@ -10,7 +10,7 @@ from app.domain.rules import validate_event
 from app.schemas.api import EventDraft, EventUpdate, ReportInput, Result
 from app.services.base import BaseService
 from app.services.media import authorize_cover
-from app.services.shared import command, event_view, get_event, notify, occupied_predicate
+from app.services.shared import command, event_view, event_views, get_event, notify, occupied_predicate
 
 
 async def organization_permission(db, organization_id, user):
@@ -98,7 +98,7 @@ class EventsService(BaseService):
             )
         ).all()
         return {
-            "items": [await event_view(db, e, ctx.user) for e in rows],
+            "items": await event_views(db, rows, ctx.user),
             "page": page,
             "page_size": page_size,
             "total": total,
@@ -126,7 +126,7 @@ class EventsService(BaseService):
             )
         ).all()
         return {
-            "items": [await event_view(db, e, user) for e in rows],
+            "items": await event_views(db, rows, user),
             "total": total,
             "page": page,
             "page_size": page_size,

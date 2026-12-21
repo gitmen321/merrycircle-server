@@ -21,6 +21,15 @@ class GiftsService(BaseService):
         own = await db.scalar(
             select(Enrollment).where(Enrollment.event_id == event.id, Enrollment.user_id == user.id)
         )
+        confirmed = bool(
+            await db.scalar(
+                select(Booking.id).where(
+                    Booking.event_id == event.id,
+                    Booking.user_id == user.id,
+                    Booking.state == "CONFIRMED",
+                )
+            )
+        )
         count = await db.scalar(
             select(func.count())
             .select_from(Enrollment)
@@ -37,6 +46,7 @@ class GiftsService(BaseService):
         response.headers["Cache-Control"] = "private, no-store"
         return {
             "enabled": event.gift_enabled,
+            "confirmed_seat": confirmed,
             "drawn_at": event.drawn_at,
             "eligible_count": count,
             "withdrawal_count": withdrawn,

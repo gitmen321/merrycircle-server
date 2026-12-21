@@ -38,7 +38,7 @@ DIRECTORIES = {
 }
 
 
-async def safe_record(db, kind, row):
+async def safe_record(db, kind, row, *, now=None, accounts=None):
     # Explicit administrative projections, never generic ORM serialization.
     result = {"id": str(row.id), "created_at": row.created_at}
     fields = {
@@ -55,9 +55,15 @@ async def safe_record(db, kind, row):
     for field in fields[kind]:
         result[field] = getattr(row, field)
     if kind == "organizers":
-        result["display_name"] = (await db.get(User, row.user_id)).display_name
-        result["suspended"] = (await db.get(User, row.user_id)).suspended
-    if kind == "events" and row.status == "PUBLISHED" and row.ends_at and row.ends_at <= await clock(db):
+        account = accounts[row.user_id] if accounts is not None else await db.get(User, row.user_id)
+        result["display_name"] = account.display_name
+        result["suspended"] = account.suspended
+    if (
+        kind == "events"
+        and row.status == "PUBLISHED"
+        and row.ends_at
+        and row.ends_at <= (now or await clock(db))
+    ):
         result["status"] = "COMPLETED"
     if kind == "reviews":
         result["display_name"] = row.snapshot.get("display_name", "Organizer")
@@ -95,20 +101,28 @@ class AdminService(BaseService):
         require(directory in DIRECTORIES)
         model = DIRECTORIES[directory]
         stmt = select(model)
+        if status and model is Event:
+            require(
+                status in {"DRAFT", "PUBLISHED", "COMPLETED", "CANCELLED"},
+                "INVALID_STATUS",
+                "Choose Draft, Published, Completed or Cancelled. Pending applies to host reviews, not events.",
+                422,
+            )
         if search:
+            from sqlalchemy import String, cast, or_
+
             columns = [
                 getattr(model, n)
                 for n in ["title", "display_name", "name", "display_reference", "action"]
                 if hasattr(model, n)
             ]
-            if columns:
-                from sqlalchemy import or_
-
-                stmt = stmt.where(or_(*(c.ilike(f"%{search}%") for c in columns)))
-            else:
-                from sqlalchemy import String, cast
-
-                stmt = stmt.where(cast(model.id, String).ilike(f"%{search}%"))
+            if model is Organizer:
+                stmt = stmt.join(User, User.id == Organizer.user_id)
+                columns.extend([User.display_name, cast(Organizer.user_id, String)])
+            elif model is Review:
+                columns.extend([Review.snapshot["display_name"].astext, cast(Review.organizer_id, String)])
+            columns.append(cast(model.id, String))
+            stmt = stmt.where(or_(*(column.ilike(f"%{search}%") for column in columns)))
         if city and hasattr(model, "city"):
             stmt = stmt.where(func.lower(model.city) == city.lower())
         status_column = next(
@@ -137,8 +151,19 @@ class AdminService(BaseService):
                 .limit(page_size)
             )
         ).all()
+        now = await clock(db) if model is Event else None
+        accounts = (
+            {
+                row.id: row
+                for row in (
+                    await db.scalars(select(User).where(User.id.in_([r.user_id for r in rows])))
+                ).all()
+            }
+            if model is Organizer and rows
+            else None
+        )
         return {
-            "items": [await safe_record(db, directory, r) for r in rows],
+            "items": [await safe_record(db, directory, r, now=now, accounts=accounts) for r in rows],
             "total": total,
             "page": page,
             "page_size": page_size,

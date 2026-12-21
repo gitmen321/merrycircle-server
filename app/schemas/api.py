@@ -347,6 +347,7 @@ class AttendeeView(BaseModel):
 
 
 class GiftStatusView(BaseModel):
+    confirmed_seat: bool = False
     enabled: bool
     drawn_at: datetime | None
     eligible_count: int

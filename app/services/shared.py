@@ -126,37 +126,138 @@ async def invalidate_holds(db, event):
         )
 
 
-async def event_view(db, event, user=None, admin_private=False):
-    from app.services.cloudinary import delivery
-
+async def event_views(db, events, user=None):
+    """Load list dependencies once per page, rather than once per event."""
+    if not events:
+        return []
     now = await clock(db)
-    manager = await managed(db, event, user)
-    confirmed = await db.scalar(
-        select(func.count())
-        .select_from(Booking)
-        .where(Booking.event_id == event.id, Booking.state == "CONFIRMED")
+    ids = [event.id for event in events]
+    owner_ids = {event.owner_id for event in events}
+    venues = {
+        row.event_id: row for row in (await db.scalars(select(Venue).where(Venue.event_id.in_(ids)))).all()
+    }
+    hosts = {row.id: row for row in (await db.scalars(select(User).where(User.id.in_(owner_ids)))).all()}
+    profiles = {
+        row.user_id: row
+        for row in (await db.scalars(select(Organizer).where(Organizer.user_id.in_(owner_ids)))).all()
+    }
+    counts = {
+        row.event_id: row
+        for row in (
+            await db.execute(
+                select(
+                    Booking.event_id,
+                    func.count().filter(Booking.state == "CONFIRMED").label("confirmed"),
+                    func.count().filter(occupied_predicate(now)).label("occupied"),
+                    func.count()
+                    .filter(
+                        and_(Booking.state == "CONFIRMED", Booking.user_id == (user.id if user else None))
+                    )
+                    .label("own"),
+                )
+                .where(Booking.event_id.in_(ids))
+                .group_by(Booking.event_id)
+            )
+        ).all()
+    }
+    organizations = set()
+    if user and not user.suspended:
+        organizations = set(
+            (
+                await db.scalars(
+                    select(Membership.organization_id).where(
+                        Membership.user_id == user.id,
+                        Membership.role.in_(["OWNER", "MANAGER"]),
+                    )
+                )
+            ).all()
+        )
+    cover_ids = [
+        UUID(event.cover_asset_id)
+        for event in events
+        if event.cover_asset_id not in {"photo0", "photo1", "photo2", "photo3"}
+    ]
+    covers = (
+        {
+            str(row.id): row
+            for row in (await db.scalars(select(CoverAsset).where(CoverAsset.id.in_(cover_ids)))).all()
+        }
+        if cover_ids
+        else {}
     )
-    occupied = await db.scalar(
-        select(func.count()).select_from(Booking).where(Booking.event_id == event.id, occupied_predicate(now))
-    )
-    own_confirmed = bool(
-        user
-        and await db.scalar(
-            select(Booking.id).where(
-                Booking.event_id == event.id, Booking.user_id == user.id, Booking.state == "CONFIRMED"
+    result = []
+    for event in events:
+        count = counts.get(event.id)
+        manager = bool(
+            user
+            and not user.suspended
+            and (
+                event.organization_id in organizations if event.organization_id else event.owner_id == user.id
             )
         )
-    )
-    venue = await db.scalar(select(Venue).where(Venue.event_id == event.id))
+        result.append(
+            await event_view(
+                db,
+                event,
+                user,
+                preloaded={
+                    "now": now,
+                    "manager": manager,
+                    "confirmed": count.confirmed if count else 0,
+                    "occupied": count.occupied if count else 0,
+                    "own": bool(count and count.own),
+                    "venue": venues[event.id],
+                    "host": hosts[event.owner_id],
+                    "profile": profiles.get(event.owner_id),
+                    "cover": covers.get(event.cover_asset_id),
+                },
+            )
+        )
+    return result
+
+
+async def event_view(db, event, user=None, admin_private=False, preloaded=None):
+    from app.services.cloudinary import delivery
+
+    if preloaded is not None:
+        now, manager = preloaded["now"], preloaded["manager"]
+        confirmed, occupied, own_confirmed = preloaded["confirmed"], preloaded["occupied"], preloaded["own"]
+        venue, host, profile = preloaded["venue"], preloaded["host"], preloaded["profile"]
+    else:
+        now = await clock(db)
+        manager = await managed(db, event, user)
+        confirmed = await db.scalar(
+            select(func.count())
+            .select_from(Booking)
+            .where(Booking.event_id == event.id, Booking.state == "CONFIRMED")
+        )
+        occupied = await db.scalar(
+            select(func.count())
+            .select_from(Booking)
+            .where(Booking.event_id == event.id, occupied_predicate(now))
+        )
+        own_confirmed = bool(
+            user
+            and await db.scalar(
+                select(Booking.id).where(
+                    Booking.event_id == event.id, Booking.user_id == user.id, Booking.state == "CONFIRMED"
+                )
+            )
+        )
+        venue = await db.scalar(select(Venue).where(Venue.event_id == event.id))
+        host = await db.get(User, event.owner_id)
+        profile = await db.scalar(select(Organizer).where(Organizer.user_id == event.owner_id))
     private = venue.venue_type == "PRIVATE_VENUE" and not (manager or own_confirmed or admin_private)
-    host = await db.get(User, event.owner_id)
-    profile = await db.scalar(select(Organizer).where(Organizer.user_id == event.owner_id))
     fields = {name: getattr(event, name) for name in EventView.model_fields if hasattr(event, name)}
     illustration = event.cover_asset_id in {"photo0", "photo1", "photo2", "photo3"}
     if illustration:
         cover_url, cover_srcset = delivery(event.cover_asset_id, 1797764868)
     else:
-        asset = await db.get(CoverAsset, UUID(event.cover_asset_id))
+        asset = (
+            preloaded["cover"]
+            if preloaded is not None
+            else await db.get(CoverAsset, UUID(event.cover_asset_id))
+        )
         cover_url, cover_srcset = (
             delivery(asset.public_id, asset.provider_version)
             if asset and asset.state == "READY"

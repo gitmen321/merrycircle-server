@@ -17,7 +17,23 @@ def required_schema_revision():
     # Resolve from committed migrations so a new migration cannot leave the
     # deployment health check pinned to an older revision.
     migrations = Path(__file__).resolve().parents[2] / "migrations"
-    return ScriptDirectory(str(migrations)).get_current_head()
+    scripts = ScriptDirectory(str(migrations))
+    return next(
+        revision.revision
+        for revision in scripts.walk_revisions()
+        if getattr(revision.module, "readiness_required", True)
+    )
+
+
+def compatible_schema_revision(revision):
+    migrations = Path(__file__).resolve().parents[2] / "migrations"
+    scripts = ScriptDirectory(str(migrations))
+    for candidate in scripts.walk_revisions():
+        if candidate.revision == revision:
+            return True
+        if candidate.revision == required_schema_revision():
+            break
+    return False
 
 
 @router.get("/health/live", tags=["Health"])
@@ -30,7 +46,7 @@ async def ready():
     try:
         async with asyncio.timeout(5), session_factory()() as db:
             revision = await db.scalar(text("SELECT version_num FROM merrycircle.alembic_version"))
-            if revision != required_schema_revision():
+            if not compatible_schema_revision(revision):
                 raise RuntimeError("MIGRATION_REQUIRED")
     except Exception:
         return JSONResponse(status_code=503, content={"status": "not_ready"})
