@@ -67,3 +67,20 @@ async def test_persistent_cookie_matches_database_expiry(monkeypatch, kind, auth
     assert f"Max-Age={seconds}" in cookie
     assert "HttpOnly" in cookie
     assert "Path=/api/v1" in cookie
+
+
+@pytest.mark.parametrize("kind,updated", [("web", False), ("admin", True)])
+async def test_recent_user_activity_avoids_writes_but_admin_activity_remains_precise(
+    monkeypatch, kind, updated
+):
+    now = datetime.now(UTC)
+    last_seen = now - timedelta(seconds=10)
+    user = SimpleNamespace(id=uuid4(), suspended=False)
+    row = SimpleNamespace(
+        kind=kind, revoked=False, expires_at=now + timedelta(hours=1), last_seen_at=last_seen, user_id=user.id
+    )
+    db = SimpleNamespace(scalar=AsyncMock(return_value=row), get=AsyncMock(return_value=user))
+    monkeypatch.setattr(dependencies, "clock", AsyncMock(return_value=now))
+    result = await dependencies.context(request(kind), db)
+    assert result.user is user
+    assert row.last_seen_at == (now if updated else last_seen)

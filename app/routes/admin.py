@@ -35,6 +35,9 @@ async def directory_list(
     sort: str = "newest",
     page: int = Query(1, ge=1),
     page_size: int = Query(20, ge=1, le=100),
+    pagination: str = Query("offset", pattern="^(offset|cursor)$"),
+    cursor: str | None = Query(None, max_length=1600),
+    include_total: bool = False,
 ):
     return await AdminService(db, ctx).directory_list(
         directory=directory,
@@ -44,6 +47,9 @@ async def directory_list(
         sort=sort,
         page=page,
         page_size=page_size,
+        pagination=pagination,
+        cursor=cursor,
+        include_total=include_total,
     )
 
 

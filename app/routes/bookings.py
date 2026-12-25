@@ -7,6 +7,7 @@ from app.database.connection import DB
 from app.schemas.api import (
     BookingView,
     Checkout,
+    CursorResponse,
     PageResponse,
 )
 from app.services.bookings import BookingsService
@@ -16,7 +17,7 @@ router = APIRouter(prefix="/api/v1")
 
 @router.get(
     "/me/bookings",
-    response_model=PageResponse[BookingView],
+    response_model=PageResponse[BookingView] | CursorResponse[BookingView],
     response_model_exclude_none=True,
     tags=["Bookings and simulated checkout"],
 )
@@ -26,8 +27,18 @@ async def my_bookings(
     period: str = "upcoming",
     page: int = Query(1, ge=1),
     page_size: int = Query(20, ge=1, le=100),
+    pagination: str = Query("offset", pattern="^(offset|cursor)$"),
+    cursor: str | None = Query(None, max_length=1600),
+    include_total: bool = False,
 ):
-    return await BookingsService(db, ctx).my_bookings(period=period, page=page, page_size=page_size)
+    return await BookingsService(db, ctx).my_bookings(
+        period=period,
+        page=page,
+        page_size=page_size,
+        pagination=pagination,
+        cursor=cursor,
+        include_total=include_total,
+    )
 
 
 @router.get(

@@ -16,6 +16,7 @@ from app.database.models import (
     Review,
     User,
 )
+from app.database.pagination import paginate
 from app.schemas.api import (
     Decision,
     Reason,
@@ -93,11 +94,21 @@ class AdminService(BaseService):
         return await statistics(db, seed=seed, date_from=date_from, date_to=date_to)
 
     async def directory_list(
-        self, directory: str, search: str, status: str, city: str, sort: str, page: int, page_size: int
+        self,
+        directory: str,
+        search: str,
+        status: str,
+        city: str,
+        sort: str,
+        page: int,
+        page_size: int,
+        pagination="offset",
+        cursor=None,
+        include_total=False,
     ):
         db = self.db
         ctx = self.ctx
-        ctx.admin()
+        admin = ctx.admin()
         require(directory in DIRECTORIES)
         model = DIRECTORIES[directory]
         stmt = select(model)
@@ -143,14 +154,21 @@ class AdminService(BaseService):
         elif status and status_column is not None:
             stmt = stmt.where(status_column == status)
         require(sort in {"newest", "oldest"}, "INVALID_SORT", "Choose newest or oldest.", 422)
-        total = await db.scalar(select(func.count()).select_from(stmt.subquery()))
-        rows = (
-            await db.scalars(
-                stmt.order_by(model.created_at.desc() if sort == "newest" else model.created_at, model.id)
-                .offset((page - 1) * page_size)
-                .limit(page_size)
-            )
-        ).all()
+        rows, metadata = await paginate(
+            db,
+            stmt,
+            model,
+            model.created_at,
+            scope="admin:" + directory,
+            filters=[search, status, city.lower(), sort],
+            actor=admin.id,
+            descending=sort == "newest",
+            page=page,
+            page_size=page_size,
+            pagination=pagination,
+            cursor=cursor,
+            include_total=include_total,
+        )
         now = await clock(db) if model is Event else None
         accounts = (
             {
@@ -164,9 +182,7 @@ class AdminService(BaseService):
         )
         return {
             "items": [await safe_record(db, directory, r, now=now, accounts=accounts) for r in rows],
-            "total": total,
-            "page": page,
-            "page_size": page_size,
+            **metadata,
         }
 
     async def directory_detail(self, directory: str, record_id: UUID):

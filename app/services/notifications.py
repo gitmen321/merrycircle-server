@@ -1,11 +1,12 @@
 from uuid import UUID
 
-from sqlalchemy import func, select
+from sqlalchemy import select
 
 from app.core.errors import require
 from app.database.models import (
     Notification,
 )
+from app.database.pagination import paginate
 from app.schemas.api import (
     NotificationView,
     ReadInput,
@@ -14,24 +15,30 @@ from app.services.base import BaseService
 
 
 class NotificationsService(BaseService):
-    async def notifications(self, page: int, page_size: int):
+    async def notifications(
+        self, page: int, page_size: int, pagination="offset", cursor=None, include_total=False
+    ):
         db = self.db
         ctx = self.ctx
         user = ctx.authenticated()
         stmt = select(Notification).where(Notification.user_id == user.id)
-        total = await db.scalar(select(func.count()).select_from(stmt.subquery()))
-        rows = (
-            await db.scalars(
-                stmt.order_by(Notification.created_at.desc(), Notification.id)
-                .offset((page - 1) * page_size)
-                .limit(page_size)
-            )
-        ).all()
+        rows, metadata = await paginate(
+            db,
+            stmt,
+            Notification,
+            Notification.created_at,
+            scope="notifications",
+            filters=[],
+            actor=user.id,
+            page=page,
+            page_size=page_size,
+            pagination=pagination,
+            cursor=cursor,
+            include_total=include_total,
+        )
         return {
             "items": [NotificationView.model_validate(n, from_attributes=True) for n in rows],
-            "total": total,
-            "page": page,
-            "page_size": page_size,
+            **metadata,
         }
 
     async def read_notification(self, notification_id: UUID, data: ReadInput):

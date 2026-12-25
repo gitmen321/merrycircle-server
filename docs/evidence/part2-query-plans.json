@@ -1,0 +1,41 @@
+{
+  "schema": "merrycircle_test",
+  "synthetic_users": 6000,
+  "before_index": {
+    "execution_ms": 2.171,
+    "nodes": [
+      "Limit",
+      "Sort",
+      "Seq Scan"
+    ],
+    "max_rows_processed": 6120,
+    "shared_hit_blocks": 113
+  },
+  "after_index": {
+    "execution_ms": 0.068,
+    "nodes": [
+      "Limit",
+      "Index Only Scan"
+    ],
+    "max_rows_processed": 20,
+    "shared_hit_blocks": 1
+  },
+  "deep_offset": {
+    "execution_ms": 1.819,
+    "nodes": [
+      "Limit",
+      "Index Only Scan"
+    ],
+    "max_rows_processed": 5021,
+    "shared_hit_blocks": 176
+  },
+  "keyset": {
+    "execution_ms": 0.065,
+    "nodes": [
+      "Limit",
+      "Index Only Scan"
+    ],
+    "max_rows_processed": 20,
+    "shared_hit_blocks": 3
+  }
+}

@@ -5,6 +5,7 @@ from fastapi import APIRouter, Header, Query
 from app.auth.dependencies import CTX
 from app.database.connection import DB
 from app.schemas.api import (
+    CursorResponse,
     EventView,
     PageResponse,
     ReportInput,
@@ -17,7 +18,7 @@ router = APIRouter(prefix="/api/v1")
 
 @router.get(
     "/events",
-    response_model=PageResponse[EventView],
+    response_model=PageResponse[EventView] | CursorResponse[EventView],
     response_model_exclude_none=True,
     tags=["Events and invitations"],
 )
@@ -34,6 +35,9 @@ async def discovery(
     page: int = Query(1, ge=1),
     page_size: int = Query(20, ge=1, le=100),
     sort: str = "date",
+    pagination: str = Query("offset", pattern="^(offset|cursor)$"),
+    cursor: str | None = Query(None, max_length=1600),
+    include_total: bool = False,
 ):
     return await EventsService(db, ctx).discovery(
         city=city,
@@ -46,6 +50,9 @@ async def discovery(
         page=page,
         page_size=page_size,
         sort=sort,
+        pagination=pagination,
+        cursor=cursor,
+        include_total=include_total,
     )
 
 

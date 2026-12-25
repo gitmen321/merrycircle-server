@@ -7,6 +7,7 @@ from app.database.connection import DB
 from app.schemas.api import (
     AttendeeView,
     CheckInInput,
+    CursorResponse,
     EventDraft,
     EventStatisticsView,
     EventUpdate,
@@ -46,12 +47,22 @@ async def request_review(db: DB, ctx: CTX, idempotency_key: str | None = Header(
 
 @router.get(
     "/host/events",
-    response_model=PageResponse[EventView],
+    response_model=PageResponse[EventView] | CursorResponse[EventView],
     response_model_exclude_none=True,
     tags=["Events and invitations"],
 )
-async def host_events(db: DB, ctx: CTX, page: int = Query(1, ge=1), page_size: int = Query(20, ge=1, le=100)):
-    return await EventsService(db, ctx).host_events(page=page, page_size=page_size)
+async def host_events(
+    db: DB,
+    ctx: CTX,
+    page: int = Query(1, ge=1),
+    page_size: int = Query(20, ge=1, le=100),
+    pagination: str = Query("offset", pattern="^(offset|cursor)$"),
+    cursor: str | None = Query(None, max_length=1600),
+    include_total: bool = False,
+):
+    return await EventsService(db, ctx).host_events(
+        page=page, page_size=page_size, pagination=pagination, cursor=cursor, include_total=include_total
+    )
 
 
 @router.post(
@@ -119,7 +130,7 @@ async def cancel_event(
 
 @router.get(
     "/events/{event_id}/attendees",
-    response_model=PageResponse[AttendeeView],
+    response_model=PageResponse[AttendeeView] | CursorResponse[AttendeeView],
     tags=["Bookings and simulated checkout"],
 )
 async def attendees(
@@ -129,9 +140,18 @@ async def attendees(
     search: str = "",
     page: int = Query(1, ge=1),
     page_size: int = Query(20, ge=1, le=100),
+    pagination: str = Query("offset", pattern="^(offset|cursor)$"),
+    cursor: str | None = Query(None, max_length=1600),
+    include_total: bool = False,
 ):
     return await BookingsService(db, ctx).attendees(
-        event_id=event_id, search=search, page=page, page_size=page_size
+        event_id=event_id,
+        search=search,
+        page=page,
+        page_size=page_size,
+        pagination=pagination,
+        cursor=cursor,
+        include_total=include_total,
     )
 
 

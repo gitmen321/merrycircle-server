@@ -6,6 +6,7 @@ from app.core.config import settings
 from app.core.errors import require
 from app.database.connection import clock
 from app.database.models import Booking, Event, Membership, Organizer, Report, User, Venue
+from app.database.pagination import paginate
 from app.domain.rules import validate_event
 from app.schemas.api import EventDraft, EventUpdate, ReportInput, Result
 from app.services.base import BaseService
@@ -39,6 +40,9 @@ class EventsService(BaseService):
         page: int,
         page_size: int,
         sort: str,
+        pagination="offset",
+        cursor=None,
+        include_total=False,
     ):
         db = self.db
         ctx = self.ctx
@@ -52,6 +56,7 @@ class EventsService(BaseService):
             User.suspended.is_(False),
             Event.visibility == "PUBLIC",
             Event.ends_at > now,
+            Event.starts_at.is_not(None),
         )
         if settings().public_review_required:
             stmt = stmt.where(Organizer.review_status == "VERIFIED")
@@ -86,25 +91,35 @@ class EventsService(BaseService):
         except ValueError:
             require(False, "INVALID_DATE", "Use an ISO date with timezone offset.", 422)
         require(sort in {"date", "newest", "price"}, "INVALID_SORT", "Choose date, newest or price.", 422)
-        total = await db.scalar(select(func.count()).select_from(stmt.subquery()))
         ordering = {
             "date": Event.starts_at,
-            "newest": Event.created_at.desc(),
+            "newest": Event.created_at,
             "price": Event.ticket_price_paise,
         }[sort]
-        rows = (
-            await db.scalars(
-                stmt.order_by(ordering, Event.id).offset((page - 1) * page_size).limit(page_size)
-            )
-        ).all()
+        rows, metadata = await paginate(
+            db,
+            stmt,
+            Event,
+            ordering,
+            scope="discovery",
+            actor=ctx.user.id if ctx.user else None,
+            filters=[city.lower(), category, theme, price, gift, date_from, date_to, sort],
+            descending=sort == "newest",
+            page=page,
+            page_size=page_size,
+            pagination=pagination,
+            cursor=cursor,
+            include_total=include_total,
+            allow_null=False,
+        )
         return {
             "items": await event_views(db, rows, ctx.user),
-            "page": page,
-            "page_size": page_size,
-            "total": total,
+            **metadata,
         }
 
-    async def host_events(self, page: int, page_size: int):
+    async def host_events(
+        self, page: int, page_size: int, pagination="offset", cursor=None, include_total=False
+    ):
         db = self.db
         ctx = self.ctx
         user = ctx.authenticated()
@@ -117,19 +132,23 @@ class EventsService(BaseService):
                 Event.organization_id.in_(organizations),
             )
         )
-        total = await db.scalar(select(func.count()).select_from(stmt.subquery()))
-        rows = (
-            await db.scalars(
-                stmt.order_by(Event.created_at.desc(), Event.id)
-                .offset((page - 1) * page_size)
-                .limit(page_size)
-            )
-        ).all()
+        rows, metadata = await paginate(
+            db,
+            stmt,
+            Event,
+            Event.created_at,
+            scope="host-events",
+            filters=[],
+            actor=user.id,
+            page=page,
+            page_size=page_size,
+            pagination=pagination,
+            cursor=cursor,
+            include_total=include_total,
+        )
         return {
             "items": await event_views(db, rows, user),
-            "total": total,
-            "page": page,
-            "page_size": page_size,
+            **metadata,
         }
 
     async def detail(self, event_id: UUID):

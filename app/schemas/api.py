@@ -323,6 +323,14 @@ class PageResponse(BaseModel, Generic[T]):
     page_size: int
 
 
+class CursorResponse(BaseModel, Generic[T]):
+    items: list[T]
+    has_more: bool
+    next_cursor: str | None = None
+    page_size: int
+    total: int | None = None
+
+
 class MemberView(BaseModel):
     id: UUID
     user_id: UUID

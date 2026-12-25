@@ -309,6 +309,34 @@ async def booking_view(db, booking, user):
     return BookingView(**values)
 
 
+async def booking_views(db, bookings, user):
+    if not bookings:
+        return []
+    now = await clock(db)
+    ids = [row.id for row in bookings]
+    payments = {
+        row.booking_id: row
+        for row in (await db.scalars(select(Payment).where(Payment.booking_id.in_(ids)))).all()
+    }
+    checked = set((await db.scalars(select(CheckIn.booking_id).where(CheckIn.booking_id.in_(ids)))).all())
+    events = (await db.scalars(select(Event).where(Event.id.in_({row.event_id for row in bookings})))).all()
+    views = await event_views(db, events, user)
+    by_id = {view.id: view for view in views}
+    result = []
+    for row in bookings:
+        values = {name: getattr(row, name) for name in BookingView.model_fields if hasattr(row, name)}
+        payment = payments.get(row.id)
+        values.update(
+            state="EXPIRED" if row.state == "HELD" and row.hold_expires_at <= now else row.state,
+            server_time=now,
+            checked_in=row.id in checked,
+            payment_status=payment.status if payment else None,
+            event=by_id[row.event_id],
+        )
+        result.append(BookingView(**values))
+    return result
+
+
 async def own_booking(db, booking_id, user):
     booking = await db.get(Booking, booking_id)
     require(booking and booking.user_id == user.id)

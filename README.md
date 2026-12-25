@@ -10,6 +10,9 @@ The migrated checkout uses `C:\Users\Lenovo\projects\event_organizer\server` and
 `merrycircle-frontend`. See [Part 1 security changes and manual checks](docs/SECURITY_PART1.md)
 for authentication limits, proxy configuration, the endpoint access matrix, and current local commands.
 
+See [Part 2 performance and race-condition verification](docs/PERFORMANCE_PART2.md) for cursor APIs,
+index migration 0004, measured query evidence, rollout order, and the manual acceptance checklist.
+
 ## Windows setup
 
 Python 3.12 is required. From this folder:

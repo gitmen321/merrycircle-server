@@ -412,6 +412,44 @@
               "default": 20,
               "title": "Page Size"
             }
+          },
+          {
+            "name": "pagination",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^(offset|cursor)$",
+              "default": "offset",
+              "title": "Pagination"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 1600
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          },
+          {
+            "name": "include_total",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false,
+              "title": "Include Total"
+            }
           }
         ],
         "responses": {
@@ -420,7 +458,15 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/PageResponse_EventView_"
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/PageResponse_EventView_"
+                    },
+                    {
+                      "$ref": "#/components/schemas/CursorResponse_EventView_"
+                    }
+                  ],
+                  "title": "Response Host Events Api V1 Host Events Get"
                 }
               }
             }
@@ -605,6 +651,44 @@
               "default": "date",
               "title": "Sort"
             }
+          },
+          {
+            "name": "pagination",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^(offset|cursor)$",
+              "default": "offset",
+              "title": "Pagination"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 1600
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          },
+          {
+            "name": "include_total",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false,
+              "title": "Include Total"
+            }
           }
         ],
         "responses": {
@@ -613,7 +697,15 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/PageResponse_EventView_"
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/PageResponse_EventView_"
+                    },
+                    {
+                      "$ref": "#/components/schemas/CursorResponse_EventView_"
+                    }
+                  ],
+                  "title": "Response Discovery Api V1 Events Get"
                 }
               }
             }
@@ -1061,6 +1153,44 @@
               "default": 20,
               "title": "Page Size"
             }
+          },
+          {
+            "name": "pagination",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^(offset|cursor)$",
+              "default": "offset",
+              "title": "Pagination"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 1600
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          },
+          {
+            "name": "include_total",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false,
+              "title": "Include Total"
+            }
           }
         ],
         "responses": {
@@ -1069,7 +1199,15 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/PageResponse_AttendeeView_"
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/PageResponse_AttendeeView_"
+                    },
+                    {
+                      "$ref": "#/components/schemas/CursorResponse_AttendeeView_"
+                    }
+                  ],
+                  "title": "Response Attendees Api V1 Events  Event Id  Attendees Get"
                 }
               }
             }
@@ -1916,6 +2054,44 @@
               "default": 20,
               "title": "Page Size"
             }
+          },
+          {
+            "name": "pagination",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^(offset|cursor)$",
+              "default": "offset",
+              "title": "Pagination"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 1600
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          },
+          {
+            "name": "include_total",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false,
+              "title": "Include Total"
+            }
           }
         ],
         "responses": {
@@ -1924,7 +2100,15 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/PageResponse_BookingView_"
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/PageResponse_BookingView_"
+                    },
+                    {
+                      "$ref": "#/components/schemas/CursorResponse_BookingView_"
+                    }
+                  ],
+                  "title": "Response My Bookings Api V1 Me Bookings Get"
                 }
               }
             }
@@ -2441,6 +2625,44 @@
               "default": 20,
               "title": "Page Size"
             }
+          },
+          {
+            "name": "pagination",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^(offset|cursor)$",
+              "default": "offset",
+              "title": "Pagination"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 1600
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          },
+          {
+            "name": "include_total",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false,
+              "title": "Include Total"
+            }
           }
         ],
         "responses": {
@@ -2449,7 +2671,15 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/PageResponse_NotificationView_"
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/PageResponse_NotificationView_"
+                    },
+                    {
+                      "$ref": "#/components/schemas/CursorResponse_NotificationView_"
+                    }
+                  ],
+                  "title": "Response Notifications Api V1 Notifications Get"
                 }
               }
             }
@@ -2752,6 +2982,44 @@
               "minimum": 1,
               "default": 20,
               "title": "Page Size"
+            }
+          },
+          {
+            "name": "pagination",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^(offset|cursor)$",
+              "default": "offset",
+              "title": "Pagination"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 1600
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          },
+          {
+            "name": "include_total",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false,
+              "title": "Include Total"
             }
           }
         ],
@@ -3303,6 +3571,198 @@
           "height"
         ],
         "title": "CoverView"
+      },
+      "CursorResponse_AttendeeView_": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/AttendeeView"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "has_more": {
+            "type": "boolean",
+            "title": "Has More"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          },
+          "page_size": {
+            "type": "integer",
+            "title": "Page Size"
+          },
+          "total": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Total"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items",
+          "has_more",
+          "page_size"
+        ],
+        "title": "CursorResponse[AttendeeView]"
+      },
+      "CursorResponse_BookingView_": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/BookingView"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "has_more": {
+            "type": "boolean",
+            "title": "Has More"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          },
+          "page_size": {
+            "type": "integer",
+            "title": "Page Size"
+          },
+          "total": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Total"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items",
+          "has_more",
+          "page_size"
+        ],
+        "title": "CursorResponse[BookingView]"
+      },
+      "CursorResponse_EventView_": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/EventView"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "has_more": {
+            "type": "boolean",
+            "title": "Has More"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          },
+          "page_size": {
+            "type": "integer",
+            "title": "Page Size"
+          },
+          "total": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Total"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items",
+          "has_more",
+          "page_size"
+        ],
+        "title": "CursorResponse[EventView]"
+      },
+      "CursorResponse_NotificationView_": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/NotificationView"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "has_more": {
+            "type": "boolean",
+            "title": "Has More"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          },
+          "page_size": {
+            "type": "integer",
+            "title": "Page Size"
+          },
+          "total": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Total"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items",
+          "has_more",
+          "page_size"
+        ],
+        "title": "CursorResponse[NotificationView]"
       },
       "Decision": {
         "properties": {

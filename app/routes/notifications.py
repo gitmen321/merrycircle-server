@@ -5,6 +5,7 @@ from fastapi import APIRouter, Query
 from app.auth.dependencies import CTX
 from app.database.connection import DB
 from app.schemas.api import (
+    CursorResponse,
     NotificationView,
     PageResponse,
     ReadInput,
@@ -15,12 +16,22 @@ router = APIRouter(prefix="/api/v1")
 
 
 @router.get(
-    "/notifications", response_model=PageResponse[NotificationView], tags=["Notifications and administration"]
+    "/notifications",
+    response_model=PageResponse[NotificationView] | CursorResponse[NotificationView],
+    tags=["Notifications and administration"],
 )
 async def notifications(
-    db: DB, ctx: CTX, page: int = Query(1, ge=1), page_size: int = Query(20, ge=1, le=100)
+    db: DB,
+    ctx: CTX,
+    page: int = Query(1, ge=1),
+    page_size: int = Query(20, ge=1, le=100),
+    pagination: str = Query("offset", pattern="^(offset|cursor)$"),
+    cursor: str | None = Query(None, max_length=1600),
+    include_total: bool = False,
 ):
-    return await NotificationsService(db, ctx).notifications(page=page, page_size=page_size)
+    return await NotificationsService(db, ctx).notifications(
+        page=page, page_size=page_size, pagination=pagination, cursor=cursor, include_total=include_total
+    )
 
 
 @router.patch(

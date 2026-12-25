@@ -8,6 +8,7 @@ from app.core.config import settings
 from app.core.errors import require
 from app.database.connection import clock
 from app.database.models import Booking, CheckIn, Event, Payment, Refund
+from app.database.pagination import paginate
 from app.domain.payments import payments
 from app.domain.rules import fee_paise
 from app.schemas.api import (
@@ -18,6 +19,7 @@ from app.schemas.api import (
 from app.services.base import BaseService
 from app.services.shared import (
     booking_view,
+    booking_views,
     command,
     eligible,
     expire_holds,
@@ -51,7 +53,9 @@ async def cancel_seat(db, event, booking, reason):
 
 
 class BookingsService(BaseService):
-    async def my_bookings(self, period: str, page: int, page_size: int):
+    async def my_bookings(
+        self, period: str, page: int, page_size: int, pagination="offset", cursor=None, include_total=False
+    ):
         db = self.db
         ctx = self.ctx
         user = ctx.authenticated()
@@ -61,19 +65,29 @@ class BookingsService(BaseService):
             stmt = stmt.where(Event.ends_at <= now)
         elif period == "upcoming":
             stmt = stmt.where(Event.ends_at > now)
-        total = await db.scalar(select(func.count()).select_from(stmt.subquery()))
-        rows = (
-            await db.scalars(
-                stmt.order_by(Booking.created_at.desc(), Booking.id)
-                .offset((page - 1) * page_size)
-                .limit(page_size)
-            )
-        ).all()
+        require(
+            period in {"past", "upcoming", "all"},
+            "INVALID_FILTER",
+            "Choose upcoming, past or all bookings.",
+            422,
+        )
+        rows, metadata = await paginate(
+            db,
+            stmt,
+            Booking,
+            Booking.created_at,
+            scope="my-bookings",
+            filters=[period],
+            actor=user.id,
+            page=page,
+            page_size=page_size,
+            pagination=pagination,
+            cursor=cursor,
+            include_total=include_total,
+        )
         return {
-            "items": [await booking_view(db, b, user) for b in rows],
-            "page": page,
-            "page_size": page_size,
-            "total": total,
+            "items": await booking_views(db, rows, user),
+            **metadata,
         }
 
     async def booking_detail(self, booking_id: UUID):
@@ -271,12 +285,22 @@ class BookingsService(BaseService):
             db, user, f"cancel-event:{event_id}", idempotency_key, data.model_dump(), auth, action
         )
 
-    async def attendees(self, event_id: UUID, search: str, page: int, page_size: int):
+    async def attendees(
+        self,
+        event_id: UUID,
+        search: str,
+        page: int,
+        page_size: int,
+        pagination="offset",
+        cursor=None,
+        include_total=False,
+    ):
         db = self.db
         ctx = self.ctx
         from app.database.models import User
 
-        await get_event(db, event_id, ctx.authenticated(), management=True)
+        user = ctx.authenticated()
+        await get_event(db, event_id, user, management=True)
         stmt = (
             select(Booking, User.display_name, CheckIn.created_at)
             .join(User, Booking.user_id == User.id)
@@ -287,12 +311,24 @@ class BookingsService(BaseService):
             stmt = stmt.where(
                 User.display_name.ilike(f"%{search}%") | Booking.display_reference.ilike(f"%{search}%")
             )
-        total = await db.scalar(select(func.count()).select_from(stmt.subquery()))
-        rows = (
-            await db.execute(
-                stmt.order_by(User.display_name, Booking.id).offset((page - 1) * page_size).limit(page_size)
-            )
-        ).all()
+        rows, metadata = await paginate(
+            db,
+            stmt,
+            Booking,
+            Booking.created_at if pagination == "cursor" else User.display_name,
+            scope="attendees:" + str(event_id),
+            filters=[search],
+            actor=user.id,
+            descending=pagination == "cursor",
+            page=page,
+            page_size=page_size,
+            pagination=pagination,
+            cursor=cursor,
+            include_total=include_total,
+            tuples=True,
+            row_value=lambda row: row[0].created_at if pagination == "cursor" else row[1],
+            row_id=lambda row: row[0].id,
+        )
         return {
             "items": [
                 {
@@ -303,9 +339,7 @@ class BookingsService(BaseService):
                 }
                 for b, name, checked in rows
             ],
-            "total": total,
-            "page": page,
-            "page_size": page_size,
+            **metadata,
         }
 
     async def check_in(self, booking_id: UUID, data: CheckInInput, idempotency_key: str | None):

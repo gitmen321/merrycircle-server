@@ -56,7 +56,7 @@ async def context(request: Request, db: DB):
                 session = None
             elif user and user.suspended:
                 require(False, "ACCOUNT_SUSPENDED", "Your account is suspended.", 403)
-            if session:
+            if session and (kind == "admin" or session.last_seen_at <= now - timedelta(seconds=60)):
                 session.last_seen_at = now
     if request.method not in ("GET", "HEAD", "OPTIONS"):
         require(

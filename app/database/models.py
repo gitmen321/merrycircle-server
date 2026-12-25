@@ -362,10 +362,10 @@ class RateBucket(Base):
 
 
 # Keep metadata and the performance migration aligned for isolated test schemas.
-Index("events_admin_order", Event.created_at.desc(), Event.id)
-Index("events_status_order", Event.status, Event.created_at.desc(), Event.id)
-Index("events_host_order", Event.owner_id, Event.created_at.desc(), Event.id)
-Index("events_organization_order", Event.organization_id, Event.created_at.desc(), Event.id)
+Index("events_admin_order", Event.created_at, Event.id)
+Index("events_status_order", Event.status, Event.created_at, Event.id)
+Index("events_host_order", Event.owner_id, Event.created_at, Event.id)
+Index("events_organization_order", Event.organization_id, Event.created_at, Event.id)
 Index(
     "events_public_discovery",
     Event.starts_at,
@@ -380,5 +380,15 @@ Index(
     postgresql_where=text("status='PUBLISHED' AND visibility='PUBLIC' AND suspended=false"),
 )
 Index("bookings_event_state", Booking.event_id, Booking.state, Booking.hold_expires_at)
-Index("bookings_user_order", Booking.user_id, Booking.created_at.desc(), Booking.id)
-Index("notifications_user_order", Notification.user_id, Notification.created_at.desc(), Notification.id)
+Index("bookings_user_order", Booking.user_id, Booking.created_at, Booking.id)
+Index("notifications_user_order", Notification.user_id, Notification.created_at, Notification.id)
+Index("users_admin_order", User.created_at, User.id)
+Index("bookings_admin_order", Booking.created_at, Booking.id)
+Index("reviews_state_order", Review.state, Review.created_at, Review.id)
+Index(
+    "bookings_attendee_order",
+    Booking.event_id,
+    Booking.created_at,
+    Booking.id,
+    postgresql_where=text("state='CONFIRMED'"),
+)
