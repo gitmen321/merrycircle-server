@@ -13,6 +13,9 @@ for authentication limits, proxy configuration, the endpoint access matrix, and 
 See [Part 2 performance and race-condition verification](docs/PERFORMANCE_PART2.md) for cursor APIs,
 index migration 0004, measured query evidence, rollout order, and the manual acceptance checklist.
 
+The [Redis/local testing guide](docs/REDIS_PART3.md) explains TTL, invalidation, bounded LRU,
+PostgreSQL rate-budget cleanup, Redis-outage fallback, and the files/tests implementing those rules.
+
 ## Windows setup
 
 Python 3.12 is required. From this folder:

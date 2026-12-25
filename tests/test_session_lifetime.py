@@ -9,6 +9,11 @@ from fastapi import Request, Response
 from app.auth import dependencies, sessions
 
 
+@pytest.fixture(autouse=True)
+def isolated_context_limiter(monkeypatch):
+    monkeypatch.setattr(dependencies, "rate_limit", AsyncMock())
+
+
 def request(kind="web"):
     name = "mc_admin" if kind == "admin" else "mc_web"
     return Request(

@@ -65,6 +65,11 @@ async def database() -> AsyncIterator[AsyncSession]:
     async with session_factory()() as db:
         async with db.begin():
             yield db
+        # Only after a successful commit. Rollbacks never invalidate successful reads.
+        if db.info.get("invalidate_public_cache"):
+            from app.core.redis_cache import public_cache
+
+            await public_cache.invalidate()
 
 
 async def clock(db: AsyncSession):

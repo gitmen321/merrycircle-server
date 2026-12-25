@@ -8,6 +8,7 @@ from sqlalchemy import select
 
 from app.auth.passwords import digest
 from app.auth.sessions import cookie_name, kind_for
+from app.core.client_identity import client_identity
 from app.core.config import settings
 from app.core.errors import require
 from app.core.rate_limit import rate_limit
@@ -59,6 +60,7 @@ async def context(request: Request, db: DB):
             if session and (kind == "admin" or session.last_seen_at <= now - timedelta(seconds=60)):
                 session.last_seen_at = now
     if request.method not in ("GET", "HEAD", "OPTIONS"):
+        db.info["invalidate_public_cache"] = True
         require(
             request.headers.get("Origin") in settings().allowed_origins,
             "ORIGIN_DENIED",
@@ -77,6 +79,9 @@ async def context(request: Request, db: DB):
             await rate_limit(f"action:{user.id}", 60, 60)
         else:
             await rate_limit(f"anonymous-action:{session.id}", 30, 60)
+    if request.method == "GET" and request.url.path != "/api/v1/auth/session":
+        identity = str(user.id) if user else client_identity(request)
+        await rate_limit(f"read:{kind}:{identity}", 300 if user else 120, 60)
     return Context(user, session, kind)
 
 
