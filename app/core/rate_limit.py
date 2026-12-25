@@ -1,3 +1,5 @@
+import json
+import logging
 import time
 
 from sqlalchemy import delete, select, tuple_
@@ -5,6 +7,7 @@ from sqlalchemy.dialects.postgresql import insert
 
 from app.auth.passwords import digest
 from app.core.config import settings
+from app.core.debug import debug_print
 from app.core.errors import DomainError
 from app.core.redis_cache import public_cache
 from app.database.connection import clock, rate_session_factory
@@ -39,8 +42,16 @@ async def rate_limit(scope: str, limit: int, seconds: int):
             index_elements=["key", "bucket"], set_={"count": RateBucket.count + 1}
         ).returning(RateBucket.count)
         count = await db.scalar(stmt)
+    policy = scope.split(":", 1)[0]
+    debug_print("rate-limit", f"{policy}: PostgreSQL count={count}/{limit}, window={seconds}s")
     if count > limit:
+        logging.getLogger("merrycircle").info(
+            json.dumps({"code": "RATE_LIMIT_BLOCKED", "operation": policy, "backend": "postgres"})
+        )
         retry = max(1, bucket + seconds - int(now.timestamp()))
+        if settings().environment == "development":
+            print("Too many attempts, please try again")
+        debug_print("rate-limit", f"{policy}: BLOCKED by PostgreSQL; retry in {retry}s")
         raise DomainError(
             "RATE_LIMITED", "Too many attempts. Please try again later.", 429, {"retry_after_seconds": retry}
         )
@@ -58,9 +69,26 @@ async def rate_limit(scope: str, limit: int, seconds: int):
         TOKEN_BUCKET, 1, f"merrycircle:{settings().environment}:rate:v1:{digest(scope)}", limit, seconds
     )
     if retry:
+        logging.getLogger("merrycircle").info(
+            json.dumps({"code": "RATE_LIMIT_BLOCKED", "operation": policy, "backend": "redis"})
+        )
+        debug_print("rate-limit", f"{policy}: BLOCKED by Redis; retry in {int(retry)}s")
         raise DomainError(
             "RATE_LIMITED",
             "Too many attempts. Please try again later.",
             429,
             {"retry_after_seconds": int(retry)},
         )
+    logging.getLogger("merrycircle").info(
+        json.dumps(
+            {
+                "code": "RATE_LIMIT_POSTGRES_ONLY" if retry is None else "RATE_LIMIT_ALLOWED",
+                "operation": policy,
+                "backend": "postgres" if retry is None else "postgres_and_redis",
+            }
+        )
+    )
+    debug_print(
+        "rate-limit",
+        f"{policy}: ALLOWED; Redis {'unavailable/disabled, PostgreSQL active' if retry is None else 'token consumed'}",
+    )

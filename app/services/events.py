@@ -99,6 +99,12 @@ class EventsService(BaseService):
         from app.core.redis_cache import public_cache
 
         cacheable = pagination == "cursor" and page == 1 and not cursor and not include_total
+        if not cacheable:
+            import logging
+
+            logging.getLogger("merrycircle").info(
+                '{"code":"CACHE_SKIPPED","operation":"discovery_non_cacheable"}'
+            )
         cache_key = public_cache.key(
             [
                 city,

@@ -126,3 +126,42 @@ def test_hosted_logging_uses_redacted_stdout(monkeypatch, capsys):
     configure().info('{"code":"HOSTING_CHECK","password":"never-log-this"}')
     output = capsys.readouterr().out
     assert "HOSTING_CHECK" in output and "never-log-this" not in output
+
+
+def test_production_forces_stdout_and_reenables_logger(monkeypatch, capsys):
+    import logging
+
+    from app.core.config import settings
+    from app.core.observability import configure
+
+    logger = logging.getLogger("merrycircle")
+    monkeypatch.setattr(logger, "handlers", [])
+    monkeypatch.setattr(logger, "disabled", True)
+    monkeypatch.setattr(settings(), "environment", "production")
+    monkeypatch.setattr(settings(), "log_to_stdout", False)
+    configure().info('{"code":"PRODUCTION_LOGGING_CHECK","password":"must-stay-private"}')
+    configure()
+    assert len(logger.handlers) == 1
+    assert not logger.disabled
+    output = capsys.readouterr().out
+    assert "PRODUCTION_LOGGING_CHECK" in output
+    assert "must-stay-private" not in output
+
+
+def test_logging_reconfigures_file_handler_to_stdout(monkeypatch, tmp_path, capsys):
+    import logging
+
+    from app.core.config import settings
+    from app.core.observability import configure
+
+    logger = logging.getLogger("merrycircle")
+    monkeypatch.setattr(logger, "handlers", [])
+    monkeypatch.setattr(settings(), "environment", "development")
+    monkeypatch.setattr(settings(), "log_to_stdout", False)
+    monkeypatch.setattr(settings(), "log_directory", str(tmp_path))
+    configure()
+    old = logger.handlers[0]
+    monkeypatch.setattr(settings(), "environment", "production")
+    configure().info('{"code":"LOGGER_RECONFIGURED"}')
+    assert old not in logger.handlers and len(logger.handlers) == 1
+    assert "LOGGER_RECONFIGURED" in capsys.readouterr().out

@@ -97,6 +97,25 @@ Observe safe `CACHE_HIT`, `CACHE_MISS` and `REDIS_CACHE_BYPASS` log codes and pr
 Lua commands also consume the provider's command allowance. If the allowance is exhausted, the Redis
 operations follow the same database fallback. This does not make sustained traffic unlimited or free.
 
+### Production log diagnostics
+
+Production now always sends the MerryCircle logger to stdout, even if LOG_TO_STDOUT is omitted or false.
+Repeated configuration does not duplicate handlers, and a previous file handler is replaced when the
+destination changes. Startup re-enables the application logger and emits BACKEND_STARTUP with safe
+environment, log_destination, redis_configured and cache_enabled fields. These booleans do not disclose
+the Redis URL and redis_configured=true alone does not prove a successful Redis connection.
+
+RATE_LIMIT_ALLOWED with backend=postgres_and_redis confirms successful Redis token checks.
+RATE_LIMIT_POSTGRES_ONLY identifies fallback. RATE_LIMIT_BLOCKED identifies the rejecting backend.
+REDIS_NOT_CONFIGURED is reported once when the URL is missing. CACHE_SKIPPED identifies discovery
+requests excluded from caching, such as legacy pagination or later pages. Existing cache hit/miss/error
+events remain available. Development print statements remain disabled in production.
+
+On the follow-up deployment investigation, the live frontend bundle included cursor navigation. A public
+API request returned 200, but the Redis database configured locally had zero production cache/rate keys
+immediately afterward. This establishes no activity in that inspected database, not that Render has the
+same Redis URL. Check BACKEND_STARTUP first, then the Redis/fallback decision codes in Render logs.
+
 ## Verification (2026-12-25)
 
 - 92 unit/static tests passed, including commit-only invalidation, rollback preservation, circuit

@@ -29,6 +29,11 @@ class SafeJSON(logging.Formatter):
         "job_id",
         "attempt",
         "operation",
+        "environment",
+        "log_destination",
+        "redis_configured",
+        "cache_enabled",
+        "backend",
     }
 
     def format(self, record):
@@ -49,9 +54,16 @@ class SafeJSON(logging.Formatter):
 def configure(filename="server.log"):
     logger = logging.getLogger("merrycircle")
     logger.setLevel(logging.INFO)
+    logger.disabled = False
     logger.propagate = False
-    if not logger.handlers:
-        if settings().log_to_stdout:
+    stdout = settings().environment == "production" or settings().log_to_stdout
+    target = "stdout" if stdout else "file"
+    for existing in list(logger.handlers):
+        if getattr(existing, "merrycircle_target", target) != target:
+            logger.removeHandler(existing)
+            existing.close()
+    if not any(getattr(handler, "merrycircle_target", None) == target for handler in logger.handlers):
+        if stdout:
             import sys
 
             handler = logging.StreamHandler(sys.stdout)
@@ -62,6 +74,7 @@ def configure(filename="server.log"):
                 directory / filename, maxBytes=10 * 1024 * 1024, backupCount=5, encoding="utf-8"
             )
         handler.setFormatter(SafeJSON())
+        handler.merrycircle_target = target
         logger.addHandler(handler)
     return logger
 
