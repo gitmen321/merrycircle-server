@@ -96,22 +96,58 @@ class EventsService(BaseService):
             "newest": Event.created_at,
             "price": Event.ticket_price_paise,
         }[sort]
-        rows, metadata = await paginate(
-            db,
-            stmt,
-            Event,
-            ordering,
-            scope="discovery",
-            actor=ctx.user.id if ctx.user else None,
-            filters=[city.lower(), category, theme, price, gift, date_from, date_to, sort],
-            descending=sort == "newest",
-            page=page,
-            page_size=page_size,
-            pagination=pagination,
-            cursor=cursor,
-            include_total=include_total,
-            allow_null=False,
+        from app.core.redis_cache import public_cache
+
+        cacheable = pagination == "cursor" and page == 1 and not cursor and not include_total
+        cache_key = public_cache.key(
+            [
+                city,
+                category,
+                theme,
+                price,
+                gift,
+                date_from,
+                date_to,
+                sort,
+                page_size,
+                str(ctx.user.id) if ctx.user else None,
+            ]
         )
+        generation = public_cache.generation
+        cached, epoch = await public_cache.get(cache_key) if cacheable else (None, None)
+        rows = None
+        if isinstance(cached, dict) and isinstance(cached.get("ids"), list):
+            try:
+                ids = [UUID(value) for value in cached["ids"]]
+                # Recheck publication, host eligibility, filters and access in PostgreSQL.
+                current = (await db.scalars(stmt.where(Event.id.in_(ids)))).all()
+                by_id = {row.id: row for row in current}
+                if ids and len(by_id) == len(ids):
+                    rows = [by_id[value] for value in ids]
+                    metadata = cached["metadata"]
+            except (ValueError, KeyError, TypeError):
+                rows = None
+        if rows is None:
+            rows, metadata = await paginate(
+                db,
+                stmt,
+                Event,
+                ordering,
+                scope="discovery",
+                actor=ctx.user.id if ctx.user else None,
+                filters=[city.lower(), category, theme, price, gift, date_from, date_to, sort],
+                descending=sort == "newest",
+                page=page,
+                page_size=page_size,
+                pagination=pagination,
+                cursor=cursor,
+                include_total=include_total,
+                allow_null=False,
+            )
+            if cacheable:
+                await public_cache.put(
+                    cache_key, {"ids": [str(row.id) for row in rows], "metadata": metadata}, generation, epoch
+                )
         return {
             "items": await event_views(db, rows, ctx.user),
             **metadata,

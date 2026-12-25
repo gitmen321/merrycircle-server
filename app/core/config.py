@@ -30,6 +30,10 @@ class Settings(BaseSettings):
     run_worker_in_api: bool = False
     worker_poll_seconds: int = Field(1, ge=1, le=60)
     log_to_stdout: bool = False
+    redis_url: SecretStr = SecretStr("")
+    cache_enabled: bool = True
+    cache_ttl_seconds: int = Field(30, ge=5, le=60)
+    cache_max_entries: int = Field(500, ge=1, le=2000)
     max_request_bytes: int = Field(65536, ge=16384, le=1048576)
     trusted_proxy_cidrs: list[str] = []
     cloudinary_cloud_name: str = "dsupae09p"
@@ -40,6 +44,8 @@ class Settings(BaseSettings):
 
     @model_validator(mode="after")
     def production_safe(self):
+        if self.redis_url.get_secret_value() and not self.redis_url.get_secret_value().startswith("rediss://"):
+            raise ValueError("Redis must use a TLS rediss URL")
         for value in self.trusted_proxy_cidrs:
             network = ip_network(value)
             if network.prefixlen == 0:

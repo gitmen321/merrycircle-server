@@ -18,6 +18,14 @@ from app.database.models import Event, Organizer, Session, User, Venue
 from app.main import app
 
 
+@pytest.fixture(autouse=True)
+def isolate_redis(monkeypatch, request):
+    if request.node.name != "test_live_redis_expiry_lru_invalidation_and_token_bucket":
+        from pydantic import SecretStr
+
+        monkeypatch.setattr(settings(), "redis_url", SecretStr(""))
+
+
 def pytest_asyncio_loop_factories():
     return {"selector": asyncio.SelectorEventLoop if sys.platform == "win32" else asyncio.new_event_loop}
 
