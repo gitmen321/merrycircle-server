@@ -1,7 +1,7 @@
 from sqlalchemy.dialects.postgresql import insert
 
 from app.auth.passwords import digest
-from app.core.errors import require
+from app.core.errors import DomainError
 from app.database.connection import clock, rate_session_factory
 from app.database.models import RateBucket
 
@@ -16,4 +16,8 @@ async def rate_limit(scope: str, limit: int, seconds: int):
             index_elements=["key", "bucket"], set_={"count": RateBucket.count + 1}
         ).returning(RateBucket.count)
         count = await db.scalar(stmt)
-    require(count <= limit, "RATE_LIMITED", "Too many attempts. Please try again later.", 429)
+    if count > limit:
+        retry = max(1, bucket + seconds - int(now.timestamp()))
+        raise DomainError(
+            "RATE_LIMITED", "Too many attempts. Please try again later.", 429, {"retry_after_seconds": retry}
+        )

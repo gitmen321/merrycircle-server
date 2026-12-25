@@ -1,8 +1,9 @@
 from fastapi import Request, Response
 from sqlalchemy import select, update
 
-from app.auth.passwords import digest, password_hash, password_valid
+from app.auth.passwords import DUMMY_PASSWORD_HASH, digest, password_hash, password_valid
 from app.auth.sessions import new_session
+from app.core.client_identity import client_identity
 from app.core.errors import require
 from app.core.rate_limit import rate_limit
 from app.database.connection import clock
@@ -13,10 +14,14 @@ from app.services.identity_helpers import user_view
 
 
 class AuthService(BaseService):
-    async def current_session(self, response: Response):
+    async def current_session(self, request: Request, response: Response):
         db = self.db
         ctx = self.ctx
-        row = ctx.session or await new_session(db, response, ctx.kind)
+        if ctx.session:
+            row = ctx.session
+        else:
+            await rate_limit(f"session-issuance:{client_identity(request)}", 30, 60)
+            row = await new_session(db, response, ctx.kind)
         return SessionView(
             user=user_view(ctx.user) if ctx.user else None,
             csrf_token=row.csrf_token,
@@ -26,7 +31,7 @@ class AuthService(BaseService):
     async def register(self, data: Registration, request: Request, response: Response):
         db = self.db
         ctx = self.ctx
-        await rate_limit(f"registration:{request.client.host}", 5, 3600)
+        await rate_limit(f"registration:{client_identity(request)}", 5, 3600)
         require(
             not await db.scalar(select(User.id).where(User.email == str(data.email).lower())),
             "REGISTRATION_UNAVAILABLE",
@@ -51,13 +56,16 @@ class AuthService(BaseService):
     async def login(self, data: Login, request: Request, response: Response):
         db = self.db
         ctx = self.ctx
-        await rate_limit(f"login-ip:{request.client.host}", 30, 900)
+        identity = client_identity(request)
+        email = str(data.email).lower()
+        # Count attempts before account lookup or Argon2 work, including successes.
+        # Per-account+IP throttling avoids a five-attempt global account lockout.
+        await rate_limit(f"login-ip:{identity}", 30, 900)
+        await rate_limit(f"login-account-ip:{ctx.kind}:{email}:{identity}", 5, 900)
         user = await db.scalar(select(User).where(User.email == str(data.email).lower()))
         # Verify a real Argon2 hash even for unknown accounts to avoid a fast account oracle.
-        stored = user.password_hash if user else await password_hash("unknown-account-dummy-password")
+        stored = user.password_hash if user else DUMMY_PASSWORD_HASH
         valid = await password_valid(stored, data.password)
-        if not (valid and user and not user.suspended and (ctx.kind != "admin" or user.is_admin)):
-            await rate_limit(f"login-failure:{str(data.email).lower()}", 5, 900)
         require(
             valid and user and not user.suspended and (ctx.kind != "admin" or user.is_admin),
             "SIGN_IN_FAILED",

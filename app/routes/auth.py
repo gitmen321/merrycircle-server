@@ -1,6 +1,8 @@
 from fastapi import APIRouter, Request, Response
 
 from app.auth.dependencies import CTX
+from app.core.client_identity import client_identity
+from app.core.rate_limit import rate_limit
 from app.database.connection import DB
 from app.schemas.api import (
     Login,
@@ -15,8 +17,8 @@ router = APIRouter(prefix="/api/v1")
 
 
 @router.get("/auth/session", response_model=SessionView, tags=["Identity and organizations"])
-async def current_session(response: Response, db: DB, ctx: CTX):
-    return await AuthService(db, ctx).current_session(response=response)
+async def current_session(request: Request, response: Response, db: DB, ctx: CTX):
+    return await AuthService(db, ctx).current_session(request=request, response=response)
 
 
 @router.post(
@@ -38,5 +40,6 @@ async def logout(response: Response, db: DB, ctx: CTX):
 
 
 @router.post("/auth/recovery/complete", response_model=Result, tags=["Identity and organizations"])
-async def complete_recovery(data: Recovery, db: DB, ctx: CTX):
+async def complete_recovery(data: Recovery, request: Request, db: DB, ctx: CTX):
+    await rate_limit(f"recovery-ip:{client_identity(request)}", 10, 1800)
     return await AuthService(db, ctx).complete_recovery(data=data)

@@ -1,4 +1,5 @@
 from functools import lru_cache
+from ipaddress import ip_network
 from typing import Literal
 from urllib.parse import parse_qs, urlsplit
 
@@ -29,6 +30,8 @@ class Settings(BaseSettings):
     run_worker_in_api: bool = False
     worker_poll_seconds: int = Field(1, ge=1, le=60)
     log_to_stdout: bool = False
+    max_request_bytes: int = Field(65536, ge=16384, le=1048576)
+    trusted_proxy_cidrs: list[str] = []
     cloudinary_cloud_name: str = "dsupae09p"
     cloudinary_api_key: SecretStr = SecretStr("")
     cloudinary_api_secret: SecretStr = SecretStr("")
@@ -37,6 +40,10 @@ class Settings(BaseSettings):
 
     @model_validator(mode="after")
     def production_safe(self):
+        for value in self.trusted_proxy_cidrs:
+            network = ip_network(value)
+            if network.prefixlen == 0:
+                raise ValueError("Trust specific proxy networks, never every address")
         if not self.cloudinary_cover_folder:
             self.cloudinary_cover_folder = (
                 f"merrycircle/{'prod' if self.environment == 'production' else 'dev'}/covers"

@@ -28,7 +28,11 @@ def error_response(request, code, message, status, details=None):
 
 
 async def domain_error(request, exc):
-    return error_response(request, exc.code, exc.message, exc.status, exc.details)
+    response = error_response(request, exc.code, exc.message, exc.status, exc.details)
+    retry = exc.details.get("retry_after_seconds")
+    if exc.status in {429, 503} and isinstance(retry, int) and retry > 0:
+        response.headers["Retry-After"] = str(retry)
+    return response
 
 
 async def validation_error(request, exc):

@@ -52,7 +52,12 @@ async def context(request: Request, db: DB):
             session = None
         else:
             user = await db.get(User, session.user_id) if session.user_id else None
-            session.last_seen_at = now
+            if session.user_id and user is None:
+                session = None
+            elif user and user.suspended:
+                require(False, "ACCOUNT_SUSPENDED", "Your account is suspended.", 403)
+            if session:
+                session.last_seen_at = now
     if request.method not in ("GET", "HEAD", "OPTIONS"):
         require(
             request.headers.get("Origin") in settings().allowed_origins,
@@ -70,6 +75,8 @@ async def context(request: Request, db: DB):
         if user:
             require(not user.suspended, "ACCOUNT_SUSPENDED", "Your account is suspended.", 403)
             await rate_limit(f"action:{user.id}", 60, 60)
+        else:
+            await rate_limit(f"anonymous-action:{session.id}", 30, 60)
     return Context(user, session, kind)
 
 

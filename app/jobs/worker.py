@@ -129,7 +129,14 @@ async def maintenance():
             if event.ends_at <= now:
                 event.status = "COMPLETED"
         await db.execute(delete(Idempotency).where(Idempotency.expires_at < now))
-        await db.execute(delete(Session).where(Session.expires_at < now - timedelta(days=7)))
+        await db.execute(
+            delete(Session).where(
+                or_(
+                    (Session.user_id.is_(None)) & (Session.expires_at < now),
+                    Session.expires_at < now - timedelta(days=7),
+                )
+            )
+        )
         await db.execute(delete(RecoveryToken).where(RecoveryToken.expires_at < now - timedelta(days=7)))
         await db.execute(delete(Notification).where(Notification.created_at < now - timedelta(days=30)))
         await db.execute(delete(Job).where(Job.state == "DONE", Job.created_at < now - timedelta(days=30)))

@@ -2,9 +2,13 @@
 
 Custom FastAPI backend for **MerryCircle — Come solo. Find your circle.** PostgreSQL runs only in Supabase. There is no local database, Docker dependency, real payment collection, or automated email.
 
-The separate React repository is [merrycircle-frontend](https://github.com/gitmen321/merrycircle-frontend). Keep sibling folders named `server` and `frontend` under your workspace for local contract synchronization.
+The separate React repository is [merrycircle-frontend](https://github.com/gitmen321/merrycircle-frontend). This checkout uses sibling folders named `server` and `merrycircle-frontend` under your workspace.
 
 Start with [the backend structure and dependency guide](docs/BACKEND_GUIDE.md) to understand each folder/file, request flow, authentication, rate limiting and cache policy. Routes are HTTP adapters; service classes contain the existing business actions.
+
+The migrated checkout uses `C:\Users\Lenovo\projects\event_organizer\server` and sibling
+`merrycircle-frontend`. See [Part 1 security changes and manual checks](docs/SECURITY_PART1.md)
+for authentication limits, proxy configuration, the endpoint access matrix, and current local commands.
 
 ## Windows setup
 
