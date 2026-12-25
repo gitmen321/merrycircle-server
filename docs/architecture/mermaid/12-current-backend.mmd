@@ -1,0 +1,41 @@
+flowchart TB
+    Client[React web / admin clients]
+    API[FastAPI application\napp/main.py]
+    Limits[Request limits middleware\nbody 64 KiB; query 4 KiB; 10 s read]
+    Logs[Request ID, safe JSON logs, security headers]
+    Routes[Typed API routes\nauth, users, orgs, events, bookings, gifts, media, admin]
+    Auth[Auth context\nopaque cookie session, Origin + CSRF, role/object checks]
+    Services[Service layer\nproduct workflows and authorization]
+    Domain[Domain rules\neligibility, timing, fee rounding, gift pairing]
+    DBDep[Request DB dependency\nAsyncSession + transaction commit/rollback]
+    PG[(Supabase PostgreSQL\nsource of truth; constraints, indexes, migrations)]
+    Rate[Rate limiter\nPostgres fixed-window counter + Redis token bucket]
+    Redis[(TLS Redis\npublic discovery cache + atomic token buckets)]
+    Cache[Public discovery cache\nfirst cursor page IDs/metadata only]
+    Worker[Durable inbox worker\nseparate process or optional supervised API task]
+    Jobs[(Postgres jobs/outbox\nleases, dedupe, retries)]
+    Notify[(Postgres notifications)]
+    Media[Cloudinary signed upload service]
+    Cloudinary[Cloudinary asset storage]
+
+    Client --> Limits --> Logs --> API
+    API --> Routes
+    Routes --> Auth
+    Auth --> Rate
+    Rate --> PG
+    Rate --> Redis
+    Routes --> Services
+    Services --> Domain
+    Services --> DBDep
+    DBDep --> PG
+    Services --> Cache
+    Cache --> Redis
+    Cache --> PG
+    DBDep -. successful commit invalidation .-> Redis
+    Services --> Jobs
+    Jobs --> PG
+    Worker --> Jobs
+    Worker --> Notify
+    Notify --> PG
+    Services --> Media
+    Media --> Cloudinary
