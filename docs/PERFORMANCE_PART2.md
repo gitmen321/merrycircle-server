@@ -122,7 +122,9 @@ or guarantee a particular user count. Payments remain explicit simulation.
 ## Local manual acceptance and rollout
 
 No new package or environment variable is needed. Keep the existing `.env` and SECRET_KEY.
-From the backend folder, apply the migration and run `.\.venv\Scripts\python.exe run.py`.
+Run `.\.venv\Scripts\python.exe run.py` from the backend folder. Because the local app and Render
+share the cloud database, apply 0004 only after the public backend has deployed the new code.
+The local app works against 0003 while that rollout is pending.
 From the frontend folder, run `npm.cmd run dev`; use another terminal for `npm.cmd run dev:admin`.
 
 1. In discovery, use Next/Previous, change city/theme/date filters, and refresh. Filters persist;
@@ -172,5 +174,13 @@ Part 3 begins after manual acceptance; no Redis or caching behavior is introduce
   application follows deployment of a backend that recognizes the revision. No application records
   were changed by the index migration/downgrade.
 - Human manual acceptance and production capacity/load testing are separate from these results.
+- GitHub backend CI passed unit, production-dependency import, lint and API-contract checks. Its cloud
+  stage did not run because the repository's `TEST_DATABASE_URL` secret is not configured; the cloud
+  results above were obtained locally against Supabase, not inferred from that skipped CI stage.
+- The production-mode local API returned the new cursor shape against the real Supabase database.
+  The public Render endpoint still returned the previous numbered-page shape at final rollout check.
+  Database revision was therefore left at 0003 and the frontend release is staged on its Part 2 branch,
+  protecting the currently deployed site until Render is updated. After that, apply 0004 and release
+  the frontend branch. No new environment setting is required.
 
 Sanitized measurement artifact: [part2-query-plans.json](evidence/part2-query-plans.json).
