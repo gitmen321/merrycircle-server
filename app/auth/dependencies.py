@@ -25,12 +25,19 @@ class Context:
     def authenticated(self):
         require(self.user is not None, "SIGN_IN_REQUIRED", "Please sign in to continue.", 401)
         require(not self.user.suspended, "ACCOUNT_SUSPENDED", "Your account is suspended.", 403)
+        require(
+            self.kind == "web" and not self.user.is_admin, "USER_REQUIRED", "User access is required.", 403
+        )
         return self.user
 
     def admin(self):
-        user = self.authenticated()
+        user = self.user
+        require(user is not None, "SIGN_IN_REQUIRED", "Please sign in to continue.", 401)
         require(
-            user.is_admin and self.kind == "admin", "ADMIN_REQUIRED", "Administrator access is required.", 403
+            user.is_admin and not user.suspended and self.kind == "admin",
+            "ADMIN_REQUIRED",
+            "Administrator access is required.",
+            403,
         )
         return user
 
@@ -57,12 +64,30 @@ async def context(request: Request, db: DB):
                 session = None
             elif user and user.suspended:
                 require(False, "ACCOUNT_SUSPENDED", "Your account is suspended.", 403)
+            if user and (
+                user.is_admin != (kind == "admin")
+                or (
+                    kind == "admin"
+                    and (
+                        not user.admin_mfa_secret
+                        or user.admin_mfa_last_step < 0
+                        or session.mfa_version != user.admin_mfa_version
+                    )
+                )
+            ):
+                session, user = None, None
             if session and (kind == "admin" or session.last_seen_at <= now - timedelta(seconds=60)):
                 session.last_seen_at = now
+    origins = settings().admin_allowed_origins if kind == "admin" else settings().allowed_origins
+    # A header may be forged by non-browser clients, but never grants authority.
+    # Browsers additionally cannot use a session from the other app's origin.
+    origin = request.headers.get("Origin")
+    if origin:
+        require(origin in origins, "ORIGIN_DENIED", "This request origin is not allowed.", 403)
     if request.method not in ("GET", "HEAD", "OPTIONS"):
         db.info["invalidate_public_cache"] = True
         require(
-            request.headers.get("Origin") in settings().allowed_origins,
+            origin in origins,
             "ORIGIN_DENIED",
             "This request origin is not allowed.",
             403,
@@ -79,10 +104,27 @@ async def context(request: Request, db: DB):
             await rate_limit(f"action:{user.id}", 60, 60)
         else:
             await rate_limit(f"anonymous-action:{session.id}", 30, 60)
-    if request.method == "GET" and request.url.path != "/api/v1/auth/session":
+    if request.method == "GET" and request.url.path not in {
+        "/api/v1/auth/session",
+        "/api/v1/admin/auth/session",
+    }:
         identity = str(user.id) if user else client_identity(request)
         await rate_limit(f"read:{kind}:{identity}", 300 if user else 120, 60)
     return Context(user, session, kind)
 
 
 CTX = Annotated[Context, Depends(context)]
+
+
+def user_context(ctx: CTX):
+    ctx.authenticated()
+    return ctx
+
+
+def admin_context(ctx: CTX):
+    ctx.admin()
+    return ctx
+
+
+USER = Annotated[Context, Depends(user_context)]
+ADMIN = Annotated[Context, Depends(admin_context)]

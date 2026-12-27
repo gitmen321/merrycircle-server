@@ -43,7 +43,7 @@ async def seed(batch):
         suffix = uuid4().hex[:6]
         for index in range(54):
             name = (
-                "Pilot admin"
+                "Demo guest"
                 if index == 0
                 else f"Demo host {index}"
                 if index < 4
@@ -55,12 +55,12 @@ async def seed(batch):
                 email=email,
                 display_name=name,
                 password_hash=await password_hash(password),
-                is_admin=index == 0,
+                is_admin=False,
                 seed_batch=batch,
             )
             db.add(user)
             accounts.append(user)
-            credentials["admin" if index == 0 else f"host{index}" if index < 4 else f"guest{index - 3}"] = {
+            credentials["guest0" if index == 0 else f"host{index}" if index < 4 else f"guest{index - 3}"] = {
                 "email": email,
                 "password": password,
             }
@@ -195,7 +195,7 @@ async def seed(batch):
 
 async def recover(email):
     async with session_factory()() as db, db.begin():
-        user = await db.scalar(select(User).where(User.email == email.lower()))
+        user = await db.scalar(select(User).where(User.email == email.lower(), User.is_admin.is_(False)))
         if not user:
             raise SystemExit("Account unavailable")
         token = secrets.token_urlsafe(32)
@@ -213,12 +213,8 @@ async def recover(email):
 
 
 async def make_admin(email):
-    async with session_factory()() as db, db.begin():
-        user = await db.scalar(select(User).where(User.email == email.lower()))
-        if not user:
-            raise SystemExit("Register the account first")
-        user.is_admin = True
-    print("Admin role assigned to the existing account. Sign in through the separate admin app.")
+    from app.commands.admin_security import provision
+    await provision(email)
 
 
 def main():
@@ -226,9 +222,17 @@ def main():
     sub = parser.add_subparsers(dest="command", required=True)
     sub.add_parser("seed").add_argument("--batch", required=True)
     sub.add_parser("reset-demo").add_argument("--batch", required=True)
-    for name in ["recover", "make-admin"]:
+    sub.add_parser("auth-preflight")
+    for name in ["recover", "make-admin", "admin-mfa-setup", "admin-password-reset"]:
         sub.add_parser(name).add_argument("email")
     args = parser.parse_args()
+    if args.command in {"auth-preflight", "admin-mfa-setup", "admin-password-reset"}:
+        from app.commands.admin_security import preflight, reset_password, setup_mfa
+        if sys.platform == "win32":
+            asyncio.set_event_loop_policy(asyncio.WindowsSelectorEventLoopPolicy())
+        asyncio.run(preflight() if args.command == "auth-preflight" else
+                    setup_mfa(args.email) if args.command == "admin-mfa-setup" else reset_password(args.email))
+        return
     if sys.platform == "win32":
         asyncio.set_event_loop_policy(asyncio.WindowsSelectorEventLoopPolicy())
     asyncio.run(

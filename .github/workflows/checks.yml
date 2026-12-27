@@ -15,7 +15,7 @@ jobs:
           version: '0.14.0'
           python-version: '3.12'
       - run: uv sync --frozen
-      - run: uv run ruff check app tests
+      - run: uv run ruff check app tests migrations/versions/0005_admin_isolation.py
       - run: uv run pytest -m 'not integration' -q
       - name: Production dependency build and startup imports
         env:

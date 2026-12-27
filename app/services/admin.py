@@ -112,6 +112,8 @@ class AdminService(BaseService):
         require(directory in DIRECTORIES)
         model = DIRECTORIES[directory]
         stmt = select(model)
+        if model is User:
+            stmt = stmt.where(User.is_admin.is_(False))
         if status and model is Event:
             require(
                 status in {"DRAFT", "PUBLISHED", "COMPLETED", "CANCELLED"},
@@ -192,6 +194,7 @@ class AdminService(BaseService):
         require(directory in DIRECTORIES)
         row = await db.get(DIRECTORIES[directory], record_id)
         require(row is not None)
+        require(directory != "users" or not row.is_admin)
         result = await safe_record(db, directory, row)
         if directory == "events":
             db.add(
@@ -285,6 +288,7 @@ class AdminService(BaseService):
                 .execution_options(populate_existing=True)
             )
             require(row is not None)
+            require(directory != "users" or not row.is_admin)
             if directory == "reports":
                 row.state, row.resolution = "RESOLVED", data.reason
             else:

@@ -19,6 +19,11 @@ class Login(Input):
     password: Annotated[str, Field(min_length=1, max_length=128)]
 
 
+class AdminLogin(Login):
+    otp_code: Annotated[str | None, Field(pattern=r"^[0-9]{6}$")] = None
+    recovery_code: Annotated[str | None, Field(min_length=20, max_length=128)] = None
+
+
 class Registration(Login):
     password: Annotated[str, Field(min_length=12, max_length=128)]
     display_name: Annotated[str, Field(min_length=1, max_length=80)]

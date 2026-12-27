@@ -18,7 +18,7 @@ async def test_admin_events_include_private_drafts_and_validate_status(world):
     detail = await world["admin"].get(f"/api/v1/admin/events/{event_id}")
     assert detail.status_code == 200, detail.text
     assert detail.json()["event"]["status"] == "DRAFT"
-    assert (await world["a"].get("/api/v1/admin/events")).status_code == 401
+    assert (await world["a"].get("/api/v1/admin/events")).status_code in (401, 403)
     assert (await world["a"].get(f"/api/v1/events/{event_id}")).status_code == 404
     invalid = await world["admin"].get("/api/v1/admin/events?status=PENDING")
     assert invalid.status_code == 422

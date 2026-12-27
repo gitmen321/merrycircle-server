@@ -1,5 +1,7 @@
 # MerryCircle server
 
+Current security rollout: [independent user/admin accounts, MFA and separate Vercel projects](docs/ADMIN_SECURITY.md). Migration 0005 and operator MFA enrollment are required before using the new admin login. Implementation does not automatically migrate or deploy production.
+
 Custom FastAPI backend for **MerryCircle — Come solo. Find your circle.** PostgreSQL runs only in Supabase. There is no local database, Docker dependency, real payment collection, or automated email.
 
 The separate React repository is [merrycircle-frontend](https://github.com/gitmen321/merrycircle-frontend). This checkout uses sibling folders named `server` and `merrycircle-frontend` under your workspace.

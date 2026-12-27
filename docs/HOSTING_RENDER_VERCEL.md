@@ -1,5 +1,7 @@
 # MerryCircle: Render + Vercel hosting
 
+> Current rollout: the combined-origin `/admin` instructions below are historical. Follow [ADMIN_SECURITY.md](ADMIN_SECURITY.md) for migration 0005, mandatory admin MFA and two separate Vercel projects before deploying this revision.
+
 Prepared 19 December 2026. This is a free pilot setup, not an always-on production service. Configuration is prepared; no public deployment has been performed by this task. The database stays in Supabase. No Render database, Docker, Supabase Auth or JWT migration is required.
 
 ## 1. Understand the layout

@@ -3,7 +3,7 @@ from uuid import UUID
 
 from fastapi import APIRouter, Header, Query
 
-from app.auth.dependencies import CTX
+from app.auth.dependencies import ADMIN as CTX
 from app.database.connection import DB
 from app.schemas.api import (
     Decision,

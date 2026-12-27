@@ -2,7 +2,7 @@ from uuid import UUID
 
 from fastapi import APIRouter, Header, Response
 
-from app.auth.dependencies import CTX
+from app.auth.dependencies import USER as CTX
 from app.database.connection import DB
 from app.schemas.media import CoverUploadInput, CoverUploadIntent, CoverView
 from app.services.media import MediaService

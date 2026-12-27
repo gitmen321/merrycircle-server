@@ -1,6 +1,6 @@
 from fastapi import APIRouter
 
-from app.auth.dependencies import CTX
+from app.auth.dependencies import USER as CTX
 from app.database.connection import DB
 from app.schemas.api import (
     ProfileUpdate,

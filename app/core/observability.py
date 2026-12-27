@@ -34,6 +34,7 @@ class SafeJSON(logging.Formatter):
         "redis_configured",
         "cache_enabled",
         "backend",
+        "actor_id",
     }
 
     def format(self, record):

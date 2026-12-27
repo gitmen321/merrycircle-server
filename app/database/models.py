@@ -32,13 +32,21 @@ class Record:
 
 class User(Record, Base):
     __tablename__ = "users"
-    email: Mapped[str] = mapped_column(String(254), unique=True)
+    email: Mapped[str] = mapped_column(String(254))
     display_name: Mapped[str] = mapped_column(String(80))
     password_hash: Mapped[str] = mapped_column(Text)
     adult_attested: Mapped[bool] = mapped_column(Boolean, default=True)
     is_admin: Mapped[bool] = mapped_column(Boolean, default=False)
     suspended: Mapped[bool] = mapped_column(Boolean, default=False)
     seed_batch: Mapped[str | None] = mapped_column(String(64), index=True)
+    admin_mfa_secret: Mapped[str | None] = mapped_column(Text)
+    admin_mfa_pending_secret: Mapped[str | None] = mapped_column(Text)
+    admin_mfa_last_step: Mapped[int] = mapped_column(default=-1, server_default="-1")
+    admin_mfa_version: Mapped[int] = mapped_column(default=0, server_default="0")
+    __table_args__ = (
+        Index("users_realm_email", "is_admin", func.lower(email), unique=True),
+        Index("one_administrator", "is_admin", unique=True, postgresql_where=text("is_admin=true")),
+    )
 
 
 class Session(Record, Base):
@@ -51,6 +59,14 @@ class Session(Record, Base):
     last_seen_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     revoked: Mapped[bool] = mapped_column(Boolean, default=False)
     pending_invitation_id: Mapped[UUID | None] = mapped_column(fk("invitations"))
+    mfa_version: Mapped[int | None] = mapped_column()
+
+
+class AdminRecoveryCode(Record, Base):
+    __tablename__ = "admin_recovery_codes"
+    user_id: Mapped[UUID] = mapped_column(fk("users"), index=True)
+    token_hash: Mapped[str] = mapped_column(String(64), unique=True)
+    used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
 class RecoveryToken(Record, Base):
