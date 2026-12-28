@@ -19,6 +19,7 @@ class Settings(BaseSettings):
     ]
     admin_allowed_origins: list[str] = ["http://localhost:5174", "http://127.0.0.1:5174"]
     admin_mfa_encryption_key: SecretStr = SecretStr("")
+    google_client_id: str = ""
     cookie_secure: bool = False
     hold_seconds: int = Field(600, ge=30, le=3600)
     capacity_limit: int = Field(500, ge=1, le=100000)

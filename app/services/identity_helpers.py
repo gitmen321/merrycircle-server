@@ -10,6 +10,7 @@ def user_view(user):
         id=user.id,
         display_name=user.display_name,
         email=user.email,
+        email_verified=user.email_verified,
         is_admin=user.is_admin,
         suspended=user.suspended,
     )

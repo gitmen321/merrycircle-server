@@ -8,7 +8,7 @@ from app.main import app
 from app.routes import health
 
 
-@pytest.mark.parametrize("revision,expected", [("0005", 200), ("0004", 503), ("0003", 503), ("0002", 503), ("0001", 503), (None, 503), ("unknown", 503)])
+@pytest.mark.parametrize("revision,expected", [("0006", 200), ("0005", 503), ("0004", 503), ("0003", 503), ("0002", 503), ("0001", 503), (None, 503), ("unknown", 503)])
 async def test_readiness_checks_committed_migration_head(monkeypatch, revision, expected):
     db = AsyncMock()
     db.scalar.return_value = revision
@@ -18,7 +18,7 @@ async def test_readiness_checks_committed_migration_head(monkeypatch, revision, 
         yield db
 
     monkeypatch.setattr(health, "session_factory", lambda: session)
-    assert health.required_schema_revision() == "0005"
+    assert health.required_schema_revision() == "0006"
     async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test") as client:
         response = await client.get("/health/ready")
         assert response.status_code == expected
