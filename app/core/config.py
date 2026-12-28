@@ -15,10 +15,10 @@ class Settings(BaseSettings):
     secret_key: str = ""
     allowed_origins: list[str] = [
         "http://localhost:5173",
-        "http://localhost:5174",
         "http://127.0.0.1:5173",
-        "http://127.0.0.1:5174",
     ]
+    admin_allowed_origins: list[str] = ["http://localhost:5174", "http://127.0.0.1:5174"]
+    admin_mfa_encryption_key: SecretStr = SecretStr("")
     cookie_secure: bool = False
     hold_seconds: int = Field(600, ge=30, le=3600)
     capacity_limit: int = Field(500, ge=1, le=100000)
@@ -44,6 +44,8 @@ class Settings(BaseSettings):
 
     @model_validator(mode="after")
     def production_safe(self):
+        if self.environment == "production" and set(self.allowed_origins) & set(self.admin_allowed_origins):
+            raise ValueError("User and administrator origins must be separate")
         if self.redis_url.get_secret_value() and not self.redis_url.get_secret_value().startswith("rediss://"):
             raise ValueError("Redis must use a TLS rediss URL")
         for value in self.trusted_proxy_cidrs:

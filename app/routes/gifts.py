@@ -2,7 +2,7 @@ from uuid import UUID
 
 from fastapi import APIRouter, Header, Response
 
-from app.auth.dependencies import CTX
+from app.auth.dependencies import USER as CTX
 from app.database.connection import DB
 from app.schemas.api import GiftStatusView, Preferences, RecipientView, Result
 from app.services.gifts import GiftsService

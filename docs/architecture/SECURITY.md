@@ -1,5 +1,7 @@
 # Security and operational privacy
 
+Administrator authentication and deployment are now separated from guest/host identities. See [the current setup and rollout guide](../ADMIN_SECURITY.md) for migration 0005, mandatory MFA, same-email independent identities, operator recovery and separate Vercel projects. The app header never selects a session realm.
+
 Argon2id; 256-bit opaque tokens stored as hashes; HttpOnly SameSite=Lax host-only cookies, Secure under HTTPS. Separate admin and participant cookies. Session rotation, revocation, CSRF token/header and exact Origin checks including authentication. Safe same-origin return paths only.
 
 Participant sessions: seven-day absolute lifetime, including inactivity; no shorter idle cutoff. Sign-out, recovery, suspension, and explicit revocation still apply. Admin: eight-hour absolute, 30-minute idle. Recovery: single-use short-lived token, operator offline identity check, session revocation. Email addresses remain unverified.

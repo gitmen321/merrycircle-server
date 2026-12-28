@@ -20,7 +20,7 @@ def request(kind="web"):
         {
             "type": "http",
             "method": "GET",
-            "path": "/api/v1/auth/session",
+            "path": "/api/v1/admin/auth/session" if kind == "admin" else "/api/v1/auth/session",
             "headers": [
                 (b"cookie", f"{name}=synthetic-test-token".encode()),
                 (b"x-merrycircle-app", kind.encode()),
@@ -44,9 +44,21 @@ async def test_user_absolute_lifetime_and_admin_idle_limit(
     monkeypatch, kind, idle, remaining, revoked, valid
 ):
     now = datetime(2026, 12, 19, tzinfo=UTC)
-    user = SimpleNamespace(id=uuid4(), suspended=False)
+    user = SimpleNamespace(
+        id=uuid4(),
+        suspended=False,
+        is_admin=kind == "admin",
+        admin_mfa_secret="encrypted",
+        admin_mfa_last_step=0,
+        admin_mfa_version=1,
+    )
     row = SimpleNamespace(
-        kind=kind, revoked=revoked, expires_at=now + remaining, last_seen_at=now - idle, user_id=user.id
+        kind=kind,
+        revoked=revoked,
+        expires_at=now + remaining,
+        last_seen_at=now - idle,
+        user_id=user.id,
+        mfa_version=1,
     )
     db = SimpleNamespace(scalar=AsyncMock(return_value=row), get=AsyncMock(return_value=user))
     monkeypatch.setattr(dependencies, "clock", AsyncMock(return_value=now))
@@ -65,7 +77,7 @@ async def test_persistent_cookie_matches_database_expiry(monkeypatch, kind, auth
     monkeypatch.setattr(sessions, "clock", AsyncMock(return_value=now))
     db = SimpleNamespace(add=Mock(), flush=AsyncMock())
     response = Response()
-    user = SimpleNamespace(id=uuid4()) if authenticated else None
+    user = SimpleNamespace(id=uuid4(), admin_mfa_version=1, is_admin=kind == "admin") if authenticated else None
     row = await sessions.new_session(db, response, kind, user)
     assert row.expires_at == now + timedelta(seconds=seconds)
     cookie = response.headers["set-cookie"]
@@ -80,9 +92,21 @@ async def test_recent_user_activity_avoids_writes_but_admin_activity_remains_pre
 ):
     now = datetime.now(UTC)
     last_seen = now - timedelta(seconds=10)
-    user = SimpleNamespace(id=uuid4(), suspended=False)
+    user = SimpleNamespace(
+        id=uuid4(),
+        suspended=False,
+        is_admin=kind == "admin",
+        admin_mfa_secret="encrypted",
+        admin_mfa_last_step=0,
+        admin_mfa_version=1,
+    )
     row = SimpleNamespace(
-        kind=kind, revoked=False, expires_at=now + timedelta(hours=1), last_seen_at=last_seen, user_id=user.id
+        kind=kind,
+        revoked=False,
+        expires_at=now + timedelta(hours=1),
+        last_seen_at=last_seen,
+        user_id=user.id,
+        mfa_version=1,
     )
     db = SimpleNamespace(scalar=AsyncMock(return_value=row), get=AsyncMock(return_value=user))
     monkeypatch.setattr(dependencies, "clock", AsyncMock(return_value=now))

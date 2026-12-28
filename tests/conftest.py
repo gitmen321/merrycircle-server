@@ -7,7 +7,7 @@ from uuid import uuid4
 import httpx
 import pytest
 import pytest_asyncio
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, select
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
 from app.auth.passwords import digest, hasher
@@ -54,6 +54,12 @@ def prepared_cloud_schema():
 
 @pytest_asyncio.fixture
 async def factory(prepared_cloud_schema, monkeypatch):
+    from cryptography.fernet import Fernet
+    from pydantic import SecretStr
+
+    monkeypatch.setattr(settings(), "admin_mfa_encryption_key", SecretStr(Fernet.generate_key().decode()))
+    monkeypatch.setattr(settings(), "allowed_origins", ["http://localhost:5173"])
+    monkeypatch.setattr(settings(), "admin_allowed_origins", ["http://localhost:5174"])
     monkeypatch.setattr(settings(), "secret_key", secrets.token_urlsafe(48))
     options = {"schema_translate_map": {"merrycircle": "merrycircle_test"}}
     engine = create_async_engine(
@@ -90,6 +96,19 @@ async def world(factory):
         for i in range(4)
     ]
     async with factory() as db, db.begin():
+        import pyotp
+
+        from app.auth.mfa import encrypt_secret
+
+        # The isolated schema persists across tests; reuse its sole admin principal.
+        existing = await db.scalar(select(User).where(User.is_admin.is_(True)))
+        if existing:
+            existing.email, existing.password_hash = users[3].email, users[3].password_hash
+            existing.suspended = False
+            users[3] = existing
+        users[3].admin_mfa_secret = encrypt_secret(pyotp.random_base32())
+        users[3].admin_mfa_last_step = 0
+        users[3].admin_mfa_version = (users[3].admin_mfa_version or 0) + 1
         db.add_all(users)
         await db.flush()
         db.add(
@@ -143,12 +162,16 @@ async def world(factory):
                     token_hash=digest(token),
                     csrf_token=csrf,
                     expires_at=now + timedelta(hours=3),
+                    mfa_version=user.admin_mfa_version if user.is_admin else None,
                 )
             )
         client = httpx.AsyncClient(
             transport=httpx.ASGITransport(app=app),
             base_url="http://test",
-            headers={"Origin": "http://localhost:5173", "X-CSRF-Token": csrf, "X-MerryCircle-App": kind},
+            headers={
+                "Origin": "http://localhost:5174" if user.is_admin else "http://localhost:5173",
+                "X-CSRF-Token": csrf,
+            },
             cookies={"mc_admin" if kind == "admin" else "mc_web": token},
         )
         clients.append(client)

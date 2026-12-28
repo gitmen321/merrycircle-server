@@ -72,7 +72,7 @@ async def test_only_ready_owned_or_same_event_assets_can_be_attached():
 )
 async def test_finalization_rejects_invalid_provider_assets(monkeypatch, invalid):
     now = datetime.now(UTC)
-    user = SimpleNamespace(id=uuid4(), suspended=False)
+    user = SimpleNamespace(id=uuid4(), suspended=False, is_admin=False)
     asset = SimpleNamespace(
         id=uuid4(),
         owner_id=user.id,

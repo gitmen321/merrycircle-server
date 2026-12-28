@@ -1,6 +1,6 @@
 from fastapi import APIRouter, Header
 
-from app.auth.dependencies import CTX
+from app.auth.dependencies import CTX, USER
 from app.database.connection import DB
 from app.schemas.api import (
     Result,
@@ -17,5 +17,5 @@ async def invitation_context(data: TokenInput, db: DB, ctx: CTX):
 
 
 @router.post("/invitations/redeem", response_model=Result, tags=["Events and invitations"])
-async def redeem_invitation(db: DB, ctx: CTX, idempotency_key: str | None = Header(None)):
+async def redeem_invitation(db: DB, ctx: USER, idempotency_key: str | None = Header(None)):
     return await InvitationsService(db, ctx).redeem_invitation(idempotency_key=idempotency_key)

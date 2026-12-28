@@ -2,7 +2,7 @@ from uuid import UUID
 
 from fastapi import APIRouter, Header, Query
 
-from app.auth.dependencies import CTX
+from app.auth.dependencies import CTX, USER
 from app.database.connection import DB
 from app.schemas.api import (
     CursorResponse,
@@ -70,6 +70,6 @@ async def detail(event_id: UUID, db: DB, ctx: CTX):
     "/events/{event_id}/reports", response_model=Result, status_code=201, tags=["Events and invitations"]
 )
 async def report(
-    event_id: UUID, data: ReportInput, db: DB, ctx: CTX, idempotency_key: str | None = Header(None)
+    event_id: UUID, data: ReportInput, db: DB, ctx: USER, idempotency_key: str | None = Header(None)
 ):
     return await EventsService(db, ctx).report(event_id=event_id, data=data, idempotency_key=idempotency_key)

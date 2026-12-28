@@ -75,7 +75,7 @@ class OrganizationsService(BaseService):
         async def action():
             o, m = await org_access(db, org_id, ctx.authenticated(), owner=True, lock=True)
             target = await db.scalar(
-                select(User).where(User.email == str(data.email).lower(), User.suspended.is_(False))
+                select(User).where(User.email == str(data.email).lower(), User.suspended.is_(False), User.is_admin.is_(False))
             )
             require(target, "MEMBER_UNAVAILABLE", "This account cannot be added.", 422)
             existing = await db.scalar(
