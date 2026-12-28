@@ -1,41 +1,29 @@
+%%{init: {"theme":"base","themeVariables":{"fontFamily":"Arial","fontSize":"16px","lineColor":"#52756a","edgeLabelBackground":"#FFFBF4"},"flowchart":{"nodeSpacing":30,"rankSpacing":40,"wrappingWidth":320}}}%%
 flowchart TB
-    Client[React web / admin clients]
-    API[FastAPI application\napp/main.py]
-    Limits[Request limits middleware\nbody 64 KiB; query 4 KiB; 10 s read]
-    Logs[Request ID, safe JSON logs, security headers]
-    Routes[Typed API routes\nauth, users, orgs, events, bookings, gifts, media, admin]
-    Auth[Auth context\nopaque cookie session, Origin + CSRF, role/object checks]
-    Services[Service layer\nproduct workflows and authorization]
-    Domain[Domain rules\neligibility, timing, fee rounding, gift pairing]
-    DBDep[Request DB dependency\nAsyncSession + transaction commit/rollback]
-    PG[(Supabase PostgreSQL\nsource of truth; constraints, indexes, migrations)]
-    Rate[Rate limiter\nPostgres fixed-window counter + Redis token bucket]
-    Redis[(TLS Redis\npublic discovery cache + atomic token buckets)]
-    Cache[Public discovery cache\nfirst cursor page IDs/metadata only]
-    Worker[Durable inbox worker\nseparate process or optional supervised API task]
-    Jobs[(Postgres jobs/outbox\nleases, dedupe, retries)]
-    Notify[(Postgres notifications)]
-    Media[Cloudinary signed upload service]
-    Cloudinary[Cloudinary asset storage]
-
-    Client --> Limits --> Logs --> API
-    API --> Routes
-    Routes --> Auth
-    Auth --> Rate
-    Rate --> PG
-    Rate --> Redis
-    Routes --> Services
-    Services --> Domain
-    Services --> DBDep
-    DBDep --> PG
-    Services --> Cache
-    Cache --> Redis
-    Cache --> PG
-    DBDep -. successful commit invalidation .-> Redis
-    Services --> Jobs
-    Jobs --> PG
-    Worker --> Jobs
-    Worker --> Notify
-    Notify --> PG
-    Services --> Media
-    Media --> Cloudinary
+  CLIENT["Separate Vercel user and admin API proxies"] --> MIDDLEWARE["FastAPI middleware<br/>Request limits / trusted client identity<br/>Request IDs / safe JSON logs / security headers"]
+  MIDDLEWARE --> ROUTES["Typed routes / Pydantic schemas<br/>app/routes and app/schemas"]
+  ROUTES --> CONTEXT["Authentication dependencies<br/>Separate web and admin cookies<br/>Origin, CSRF, expiry, suspension and role checks"]
+  CONTEXT --> RATE["Attempt budgets<br/>PostgreSQL fixed windows are authoritative<br/>Redis token buckets add smoothing"]
+  CONTEXT --> GOOGLE["User Google sign-in<br/>google-auth: signature, issuer, audience and expiry<br/>Hashed nonce / explicit linking / age confirmation"]
+  CONTEXT --> ADMIN["Admin sign-in<br/>Argon2 password + PyOTP factor<br/>Fernet-protected MFA secret / replay protection"]
+  GOOGLE --> SESSION["Rotate opaque sessions<br/>Users: 7 days<br/>Admin: 8 hours / 30-minute idle limit"]
+  ADMIN --> SESSION
+  CONTEXT --> SERVICES["Service classes and domain rules<br/>Object-level authorization / event eligibility<br/>Booking, refunds, invitations and gift privacy"]
+  SERVICES --> TX["AsyncSession transaction boundary<br/>Parameterized SQL / row locks / constraints<br/>Indexes / stable keyset pagination"]
+  SESSION --> PG[("Supabase PostgreSQL / merrycircle<br/>Users, Google identities, sessions, business data<br/>Rate budgets, jobs, notifications and audit")]
+  TX --> PG
+  RATE --> PG
+  RATE --> REDIS[("TLS Redis<br/>Bounded TTL/LRU and atomic token buckets")]
+  SERVICES --> CACHE["Discovery cache<br/>First cursor page IDs and metadata<br/>Recheck eligibility and private fields in PostgreSQL"]
+  CACHE --> REDIS
+  CACHE --> PG
+  TX -. "Invalidate after commit / epoch protection" .-> REDIS
+  CACHE -. "Redis unavailable: read PostgreSQL" .-> PG
+  SERVICES --> MEDIA["Cloudinary signed upload authorization<br/>Verify uploaded assets / store public IDs and metadata"]
+  MEDIA --> CLOUDINARY["Cloudinary storage and CDN"]
+  WORKER["Durable inbox and maintenance worker<br/>PostgreSQL leases / bounded retries / deduplication<br/>Separate process or hosted pilot task"] <-->|"Jobs and inbox records"| PG
+  MIGRATIONS["Alembic / separate migration role<br/>Revision history and schema changes"] --> PG
+  classDef app fill:#fffefa,stroke:#103e33,color:#103e33,stroke-width:1.5px;
+  classDef data fill:#fff1c6,stroke:#8b6c21,color:#41320a;
+  class CLIENT,MIDDLEWARE,ROUTES,CONTEXT,RATE,GOOGLE,ADMIN,SESSION,SERVICES,TX,CACHE,MEDIA,CLOUDINARY,WORKER,MIGRATIONS app;
+  class PG,REDIS data;

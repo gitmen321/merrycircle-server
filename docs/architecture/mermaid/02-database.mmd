@@ -1,5 +1,9 @@
 erDiagram
   USER ||--o{ SESSION : authenticates
+  USER ||--o| GOOGLE_IDENTITY : links
+  USER ||--o{ ADMIN_RECOVERY_CODE : recovers_admin
+  USER ||--o{ RECOVERY_TOKEN : recovers_user
+  USER ||--o{ COVER_ASSET : uploads
   USER ||--o| ORGANIZER_PROFILE : hosts
   ORGANIZER_PROFILE ||--o{ REVIEW : requests
   USER ||--o{ MEMBERSHIP : joins

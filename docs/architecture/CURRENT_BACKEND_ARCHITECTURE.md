@@ -1,49 +1,12 @@
 # MerryCircle current backend architecture
 
-This is the current source-based architecture, including Redis cache and rate-limit behavior. It supersedes earlier diagrams that show PostgreSQL-only rate limiting. It describes the checked-out code; hosting/provider settings can differ by environment.
+This is the current source-based architecture, including Google user sign-in, independent admin MFA sessions, Redis cache and rate limits. It describes the checked-out code; hosting/provider settings can differ by environment. Updated 2026-12-28.
 
-```mermaid
-flowchart TB
-    Client[React web / admin clients]
-    API[FastAPI application\napp/main.py]
-    Limits[Request limits middleware\nbody 64 KiB; query 4 KiB; 10 s read]
-    Logs[Request ID, safe JSON logs, security headers]
-    Routes[Typed API routes\nauth, users, orgs, events, bookings, gifts, media, admin]
-    Auth[Auth context\nopaque cookie session, Origin + CSRF, role/object checks]
-    Services[Service layer\nproduct workflows and authorization]
-    Domain[Domain rules\neligibility, timing, fee rounding, gift pairing]
-    DBDep[Request DB dependency\nAsyncSession + transaction commit/rollback]
-    PG[(Supabase PostgreSQL\nsource of truth; constraints, indexes, migrations)]
-    Rate[Rate limiter\nPostgres fixed-window counter + Redis token bucket]
-    Redis[(TLS Redis\npublic discovery cache + atomic token buckets)]
-    Cache[Public discovery cache\nfirst cursor page IDs/metadata only]
-    Worker[Durable inbox worker\nseparate process or optional supervised API task]
-    Jobs[(Postgres jobs/outbox\nleases, dedupe, retries)]
-    Notify[(Postgres notifications)]
-    Media[Cloudinary signed upload service]
+![Current backend architecture](images/12-current-backend.png)
 
-    Client --> Limits --> Logs --> API
-    API --> Routes
-    Routes --> Auth
-    Auth --> Rate
-    Rate --> PG
-    Rate --> Redis
-    Routes --> Services
-    Services --> Domain
-    Services --> DBDep
-    DBDep --> PG
-    Services --> Cache
-    Cache --> Redis
-    Cache --> PG
-    DBDep -. successful commit invalidation .-> Redis
-    Services --> Jobs
-    Jobs --> PG
-    Worker --> Jobs
-    Worker --> Notify
-    Notify --> PG
-    Services --> Media
-    Media --> Cloudinary[Cloudinary asset storage]
-```
+[Full-size SVG](images/12-current-backend.svg) · [Editable Mermaid source](mermaid/12-current-backend.mmd) · [System overview](images/01-system.svg)
+
+The Mermaid file is authoritative, so this document does not keep a second inline copy that can drift. Rebuild selected images from the frontend with `npm.cmd run diagrams -- 01-system 02-database 12-current-backend`.
 
 ## Request and transaction path
 
@@ -81,15 +44,16 @@ Cover images use short-lived signed Cloudinary upload intents and server-side co
 - SQLAlchemy 2 async ORM with Psycopg 3; Supabase-hosted PostgreSQL; Alembic migrations.
 - Redis async client with Lua scripts for bounded cache operations and atomic token buckets.
 - Argon2 password hashing; opaque random session/recovery tokens stored as digests.
+- Google Identity Services in the browser and `google-auth` in Python verify user identity before creating a seven-day web session. `pyotp` and Fernet-protected secrets support separate admin password/MFA sessions; no Google admin login exists.
 - Cloudinary signed upload integration.
 - pytest, pytest-asyncio, HTTPX and Ruff. OpenAPI is generated from FastAPI and used to generate frontend TypeScript API types.
 
 ## Data and business areas
 
-The 23 mapped tables cover user/session/recovery identity; organizer profile, reviews, organizations and memberships; event, venue, invitations/redemptions; bookings, payment attempts/refunds, gift enrollments/assignments and check-ins; notifications/jobs; reports/audit; idempotency and rate-limit buckets.
+The mapped tables cover user/session/recovery identity, Google identities and administrator recovery codes; organizer profiles, reviews, organizations and memberships; events, venues, invitations/redemptions and cover assets; bookings, payment attempts/refunds, gift enrollments/assignments and check-ins; notifications/jobs; reports/audit; idempotency and rate-limit buckets. See [the database view](DATABASE_SCHEMA.md) and [the stack and operations guide](../STACK_AND_OPERATIONS.md).
 
 The API provides public event discovery, account/profile/recovery, organizer onboarding and review, individual and organization hosting, invitations, one-seat booking and simulated checkout/refund, guest lists/check-in/statistics, optional gift exchange, notifications, media upload intents, reporting, admin moderation/operations and health/readiness.
 
 ## Limits and operational claims
 
-This is a modular monolith with a separate durable worker, not a microservice fleet. Redis is optional and graceful fallback is implemented. Database remains required. Payments, refunds and organizer review are simulations; email is not verified and no email/SMS delivery is configured. Hosting configuration is prepared, but the Redis implementation notes state that this change was not deployed and that a representative 50-active-user load exercise remains outstanding. Do not state a production scale, SLA, real payment or real identity-verification claim.
+This is a modular monolith with a durable worker, not a microservice fleet. Redis is optional and graceful fallback is implemented; PostgreSQL remains required. Payments/refunds are simulated and demo organizer review does not establish real-world identity. Google can verify authoritative Gmail/Workspace email ownership; arbitrary third-party Google addresses are treated conservatively. No automated email/SMS delivery is configured. Hosting uses separate Vercel projects and Render; provider settings require rollout checks. A representative multi-user load exercise remains outstanding, so no production capacity or SLA is claimed.

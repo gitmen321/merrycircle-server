@@ -1,8 +1,12 @@
 # MerryCircle server
 
-Optional user-only [Google sign-in setup](docs/GOOGLE_SIGNIN.md) requires migration 0006 and GOOGLE_CLIENT_ID. Existing password sessions and admin password/MFA stay in place; a purchased domain or client secret is not required for the callback flow.
+The user frontend currently shows Google-only sign-in; its [backend setup](docs/GOOGLE_SIGNIN.md) requires migration 0006 and GOOGLE_CLIENT_ID. Password APIs/credentials remain available for a future email-enabled UI, and admin password/MFA stays separate. A purchased domain or client secret is not required for the callback flow.
 
-Current security rollout: [independent user/admin accounts, MFA and separate Vercel projects](docs/ADMIN_SECURITY.md). Migration 0005 and operator MFA enrollment are required before using the new admin login. Implementation does not automatically migrate or deploy production.
+![MerryCircle current system design](docs/architecture/images/01-system.png)
+
+[Full-size SVG](docs/architecture/images/01-system.svg) · [Editable Mermaid source](docs/architecture/mermaid/01-system.mmd) · [Backend detail](docs/architecture/CURRENT_BACKEND_ARCHITECTURE.md) · [Packages, tests, deployments, commands and migration guide](docs/STACK_AND_OPERATIONS.md)
+
+Security architecture: [independent user/admin accounts, MFA and separate Vercel projects](docs/ADMIN_SECURITY.md). Current migration head is 0006; administrator MFA enrollment is required before admin sign-in. Documentation updates do not automatically migrate or deploy production.
 
 Custom FastAPI backend for **MerryCircle — Come solo. Find your circle.** PostgreSQL runs only in Supabase. There is no local database, Docker dependency, real payment collection, or automated email.
 
@@ -28,7 +32,7 @@ Python 3.12 is required. From this folder:
 python -m venv .tools
 .tools\Scripts\python.exe -m pip install uv==0.14.0
 .tools\Scripts\uv.exe sync --frozen
-Copy-Item .env.example .env
+if (-not (Test-Path .env)) { Copy-Item .env.example .env }
 ```
 
 Do **not** overwrite an existing configured `.env`. On this machine it already contains the generated local credentials for the new MerryCircle project. Never commit or paste its contents into chat.
@@ -42,7 +46,7 @@ For another machine, supply the runtime and migration URLs privately. The runtim
 
 The Windows-safe runner explicitly uses the selector loop required by Psycopg. API: http://127.0.0.1:8000/docs. Health: `/health/live`, `/health/ready`.
 
-For this configured checkout, start with `.venv\Scripts\python.exe run.py`; installation, migration and seeding are not required again. Use this runner on Windows. A plain Uvicorn command can select a Proactor loop incompatible with Psycopg. Readiness fails within five seconds when the database cannot be reached; database operations also have connection, pool, statement and lock timeouts.
+For an already configured checkout, start with `.venv\Scripts\python.exe run.py`; use `python -m alembic current` and `heads` to check whether a release requires migration, rather than reseeding. Use this runner on Windows. A plain Uvicorn command can select a Proactor loop incompatible with Psycopg. Readiness fails within five seconds when the database cannot be reached; database operations also have connection, pool, statement and lock timeouts.
 
 Start the durable inbox worker in another terminal:
 
@@ -56,14 +60,14 @@ Start the durable inbox worker in another terminal:
 .venv\Scripts\python.exe -m app.cli seed --batch pilot
 ```
 
-Seeding is development-only, creates relative future dates, refuses an existing batch, and writes random credentials to `.local/demo-pilot.json`. These are synthetic accounts; the UI contains no default login. Use `accounts.admin` in the separate admin app. Use your own registered account for actual tester activity.
+Seeding is development-only, creates relative future dates, refuses an existing batch, and writes random synthetic user credentials to `.local/demo-pilot.json`. It does not create an administrator. The Google-only public UI does not expose the synthetic password form; optional product-journey tests use the retained API for those accounts. Use your own Google account for tester activity.
 
 ```powershell
 .venv\Scripts\python.exe -m app.cli recover person@example.com
 .venv\Scripts\python.exe -m app.cli make-admin person@example.com
 ```
 
-Recovery requires checking the tester offline first. Share `.local/recovery.txt` privately; it expires in 15 minutes. Admin promotion applies only to an existing account and is never selectable at registration.
+Recovery requires checking the tester offline first. Share `.local/recovery.txt` privately; it expires in 15 minutes. `make-admin` provisions an independent administrator with an operator-entered password; it does not convert a guest account or bypass the singleton restriction. Complete `admin-mfa-setup` before admin sign-in. Administrator recovery/enrollment is operator-only; see [the security guide](docs/ADMIN_SECURITY.md).
 
 ## Verify
 
@@ -84,7 +88,7 @@ Copy the exported `openapi.json` to the frontend repository's `packages/api-clie
 
 JSON logs rotate in `logs/` (10 MB × five). With `ENVIRONMENT=development`, error pages show technical field paths and request/support IDs. With `ENVIRONMENT=production`, validation uses readable field labels and safe messages; debug controls and IDs are hidden from the interface. Request IDs remain in response headers and server logs for correlation. Logs exclude request bodies, query strings, credentials, contacts, addresses, and gift details. The admin Operations page lists failed jobs without their private payloads. Worker retries are bounded and reclaim expired leases.
 
-Supabase project: `glvgrcfdonlrpckkkugz`, MerryCircle Development, Primary, ap-south-1. Demo_task was paused with explicit user authorization to free a free-tier slot. No other project was changed. No public deployment has occurred.
+Configured database: MerryCircle Development on Supabase, Primary, ap-south-1. Current hosting uses separate Vercel user/admin projects and the Render API; provider environment values and live health must be checked during each rollout. No application data, migration or deployment is changed by this documentation refresh.
 
 See [implementation evidence](docs/evidence/STATUS.md), [product rules](docs/product/BUSINESS_RULES.md), [architecture](docs/architecture/ARCHITECTURE.md), and [API](openapi.json). Free-tier availability and cloud latency limit the pilot; no scale/SLA claim is made.
 
