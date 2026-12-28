@@ -76,7 +76,12 @@ async def context(request: Request, db: DB):
                 )
             ):
                 session, user = None, None
-            if session and (kind == "admin" or session.last_seen_at <= now - timedelta(seconds=60)):
+            # Avoid taking the web session's row lock before account locks on
+            # authentication POSTs. User sessions have no idle-expiry rule.
+            if session and (
+                kind == "admin"
+                or (request.method == "GET" and session.last_seen_at <= now - timedelta(seconds=60))
+            ):
                 session.last_seen_at = now
     origins = settings().admin_allowed_origins if kind == "admin" else settings().allowed_origins
     # A header may be forged by non-browser clients, but never grants authority.

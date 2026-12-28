@@ -79,7 +79,7 @@ class AuthService(BaseService):
         await rate_limit(f"login-account-ip:{ctx.kind}:{email}:{identity}", 5, 900)
         user = await db.scalar(select(User).where(func.lower(User.email) == email, User.is_admin.is_(admin)))
         # Verify a real Argon2 hash even for unknown accounts to avoid a fast account oracle.
-        stored = user.password_hash if user else DUMMY_PASSWORD_HASH
+        stored = user.password_hash if user and user.password_hash else DUMMY_PASSWORD_HASH
         valid = await password_valid(stored, data.password)
         failure_message = (
             "Check your email, password and authentication code."
@@ -87,7 +87,7 @@ class AuthService(BaseService):
             else "Check your email and password, or contact the pilot operator."
         )
         require(
-            valid and user and not user.suspended,
+            valid and user and user.password_hash and not user.suspended,
             "SIGN_IN_FAILED",
             failure_message,
             401,

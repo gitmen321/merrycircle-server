@@ -165,6 +165,8 @@ async def world(factory):
                     mfa_version=user.admin_mfa_version if user.is_admin else None,
                 )
             )
+        cookies = httpx.Cookies()
+        cookies.set("mc_admin" if kind == "admin" else "mc_web", token, domain="test.local", path="/api/v1")
         client = httpx.AsyncClient(
             transport=httpx.ASGITransport(app=app),
             base_url="http://test",
@@ -172,7 +174,7 @@ async def world(factory):
                 "Origin": "http://localhost:5174" if user.is_admin else "http://localhost:5173",
                 "X-CSRF-Token": csrf,
             },
-            cookies={"mc_admin" if kind == "admin" else "mc_web": token},
+            cookies=cookies,
         )
         clients.append(client)
     yield {

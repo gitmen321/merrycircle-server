@@ -34,7 +34,8 @@ class User(Record, Base):
     __tablename__ = "users"
     email: Mapped[str] = mapped_column(String(254))
     display_name: Mapped[str] = mapped_column(String(80))
-    password_hash: Mapped[str] = mapped_column(Text)
+    password_hash: Mapped[str | None] = mapped_column(Text)
+    email_verified: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")
     adult_attested: Mapped[bool] = mapped_column(Boolean, default=True)
     is_admin: Mapped[bool] = mapped_column(Boolean, default=False)
     suspended: Mapped[bool] = mapped_column(Boolean, default=False)
@@ -44,6 +45,7 @@ class User(Record, Base):
     admin_mfa_last_step: Mapped[int] = mapped_column(default=-1, server_default="-1")
     admin_mfa_version: Mapped[int] = mapped_column(default=0, server_default="0")
     __table_args__ = (
+        CheckConstraint("NOT is_admin OR password_hash IS NOT NULL", name="admin_password_required"),
         Index("users_realm_email", "is_admin", func.lower(email), unique=True),
         Index("one_administrator", "is_admin", unique=True, postgresql_where=text("is_admin=true")),
     )
@@ -60,6 +62,15 @@ class Session(Record, Base):
     revoked: Mapped[bool] = mapped_column(Boolean, default=False)
     pending_invitation_id: Mapped[UUID | None] = mapped_column(fk("invitations"))
     mfa_version: Mapped[int | None] = mapped_column()
+    google_nonce_hash: Mapped[str | None] = mapped_column(String(64))
+    google_nonce_expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    google_nonce_purpose: Mapped[str | None] = mapped_column(String(12))
+
+
+class GoogleIdentity(Record, Base):
+    __tablename__ = "google_identities"
+    user_id: Mapped[UUID] = mapped_column(fk("users"), unique=True)
+    subject: Mapped[str] = mapped_column(String(255), unique=True)
 
 
 class AdminRecoveryCode(Record, Base):

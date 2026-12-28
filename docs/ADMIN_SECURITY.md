@@ -1,5 +1,7 @@
 # Administrator and user authentication
 
+For the subsequent optional user Google feature, follow [GOOGLE_SIGNIN.md](GOOGLE_SIGNIN.md) as well: that release requires schema revision 0006. It does not enable Google authentication for administrators.
+
 This replaces the former shared-login and combined-Vercel deployment instructions. OAuth and outgoing email remain deferred.
 
 ## What changed

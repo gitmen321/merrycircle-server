@@ -14,5 +14,7 @@ async def lock_email(db, email):
 
 async def distinct_password(db, email, password, *, admin):
     other = await db.scalar(select(User).where(func.lower(User.email) == email, User.is_admin.is_(not admin)))
-    valid = other is None or not await password_valid(other.password_hash, password)
+    valid = (
+        other is None or not other.password_hash or not await password_valid(other.password_hash, password)
+    )
     require(valid, "PASSWORD_UNAVAILABLE", "Choose a different password for this account.", 422)

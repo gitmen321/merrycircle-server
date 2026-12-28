@@ -1,5 +1,7 @@
 # MerryCircle server
 
+Optional user-only [Google sign-in setup](docs/GOOGLE_SIGNIN.md) requires migration 0006 and GOOGLE_CLIENT_ID. Existing password sessions and admin password/MFA stay in place; a purchased domain or client secret is not required for the callback flow.
+
 Current security rollout: [independent user/admin accounts, MFA and separate Vercel projects](docs/ADMIN_SECURITY.md). Migration 0005 and operator MFA enrollment are required before using the new admin login. Implementation does not automatically migrate or deploy production.
 
 Custom FastAPI backend for **MerryCircle — Come solo. Find your circle.** PostgreSQL runs only in Supabase. There is no local database, Docker dependency, real payment collection, or automated email.
