@@ -14,6 +14,8 @@ The separate React repository is [merrycircle-frontend](https://github.com/gitme
 
 Start with [the backend structure and dependency guide](docs/BACKEND_GUIDE.md) to understand each folder/file, request flow, authentication, rate limiting and cache policy. Routes are HTTP adapters; service classes contain the existing business actions.
 
+The [complete endpoint map](docs/ENDPOINT_MAP.md) links all 64 method/path definitions to their route handlers, service methods, access dependencies, request bodies and response models. Regenerate/check it with `python scripts/export-endpoint-map.py` / `python scripts/export-endpoint-map.py --check`; it reads source and OpenAPI without opening database connections.
+
 The migrated checkout uses `C:\Users\Lenovo\projects\event_organizer\server` and sibling
 `merrycircle-frontend`. See [Part 1 security changes and manual checks](docs/SECURITY_PART1.md)
 for authentication limits, proxy configuration, the endpoint access matrix, and current local commands.
