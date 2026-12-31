@@ -4,26 +4,32 @@ flowchart TB
   MIDDLEWARE --> ROUTES["Typed routes / Pydantic schemas<br/>app/routes and app/schemas"]
   ROUTES --> CONTEXT["Authentication dependencies<br/>Separate web and admin cookies<br/>Origin, CSRF, expiry, suspension and role checks"]
   CONTEXT --> RATE["Attempt budgets<br/>PostgreSQL fixed windows are authoritative<br/>Redis token buckets add smoothing"]
-  CONTEXT --> GOOGLE["User Google sign-in<br/>google-auth: signature, issuer, audience and expiry<br/>Hashed nonce / explicit linking / age confirmation"]
-  CONTEXT --> ADMIN["Admin sign-in<br/>Argon2 password + PyOTP factor<br/>Fernet-protected MFA secret / replay protection"]
+  CONTEXT --> CONTROLLERS["Controllers / HTTP adapters<br/>Cookie and response headers<br/>Verified provider proof / named rate policies"]
+  CONTROLLERS --> RATE
+  CONTROLLERS --> GOOGLE["User Google sign-in<br/>google-auth: signature, issuer, audience and expiry<br/>Hashed nonce / explicit linking / age confirmation"]
+  CONTROLLERS --> ADMIN["Admin sign-in<br/>Argon2 password + PyOTP factor<br/>Fernet-protected MFA secret / replay protection"]
   GOOGLE --> SESSION["Rotate opaque sessions<br/>Users: 7 days<br/>Admin: 8 hours / 30-minute idle limit"]
   ADMIN --> SESSION
-  CONTEXT --> SERVICES["Service classes and domain rules<br/>Object-level authorization / event eligibility<br/>Booking, refunds, invitations and gift privacy"]
-  SERVICES --> TX["AsyncSession transaction boundary<br/>Parameterized SQL / row locks / constraints<br/>Indexes / stable keyset pagination"]
+  CONTROLLERS --> SERVICES["Service classes and domain rules<br/>Object-level authorization / event eligibility<br/>Booking, refunds, invitations and gift privacy"]
+  SERVICES --> REPOSITORIES["Feature repositories<br/>Parameterized SQL / row locks / aggregates<br/>Indexes / stable keyset pagination"]
+  REPOSITORIES --> TX["Shared AsyncSession transaction<br/>Commit once / rollback on failure<br/>app/database/connection.py"]
   SESSION --> PG[("Supabase PostgreSQL / merrycircle<br/>Users, Google identities, sessions, business data<br/>Rate budgets, jobs, notifications and audit")]
   TX --> PG
-  RATE --> PG
+  RATE --> RATESTORE["RateLimitRepository<br/>Independent committed attempt counters"]
+  RATESTORE --> PG
   RATE --> REDIS[("TLS Redis<br/>Bounded TTL/LRU and atomic token buckets")]
-  SERVICES --> CACHE["Discovery cache<br/>First cursor page IDs and metadata<br/>Recheck eligibility and private fields in PostgreSQL"]
+  REPOSITORIES --> CACHE["Discovery cache<br/>First cursor page IDs and metadata<br/>Recheck eligibility and private fields in PostgreSQL"]
   CACHE --> REDIS
   CACHE --> PG
   TX -. "Invalidate after commit / epoch protection" .-> REDIS
   CACHE -. "Redis unavailable: read PostgreSQL" .-> PG
   SERVICES --> MEDIA["Cloudinary signed upload authorization<br/>Verify uploaded assets / store public IDs and metadata"]
   MEDIA --> CLOUDINARY["Cloudinary storage and CDN"]
-  WORKER["Durable inbox and maintenance worker<br/>PostgreSQL leases / bounded retries / deduplication<br/>Separate process or hosted pilot task"] <-->|"Jobs and inbox records"| PG
+  WORKER["Durable inbox and maintenance worker<br/>PostgreSQL leases / bounded retries / deduplication<br/>Separate process or hosted pilot task"]
+  WORKER --> WORKERSTORE["WorkerRepository<br/>Claim / lease / dedupe / cleanup SQL"]
+  WORKERSTORE --> PG
   MIGRATIONS["Alembic / separate migration role<br/>Revision history and schema changes"] --> PG
   classDef app fill:#fffefa,stroke:#103e33,color:#103e33,stroke-width:1.5px;
   classDef data fill:#fff1c6,stroke:#8b6c21,color:#41320a;
-  class CLIENT,MIDDLEWARE,ROUTES,CONTEXT,RATE,GOOGLE,ADMIN,SESSION,SERVICES,TX,CACHE,MEDIA,CLOUDINARY,WORKER,MIGRATIONS app;
+  class CLIENT,MIDDLEWARE,ROUTES,CONTEXT,CONTROLLERS,REPOSITORIES,RATE,RATESTORE,WORKERSTORE,GOOGLE,ADMIN,SESSION,SERVICES,TX,CACHE,MEDIA,CLOUDINARY,WORKER,MIGRATIONS app;
   class PG,REDIS data;

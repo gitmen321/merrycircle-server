@@ -1,8 +1,8 @@
 # Architecture
 
-Modular monolith: identity, organizations/reviews, events/invitations, bookings/payments, gifts, attendance, notifications/jobs, moderation/metrics/audit. Routes validate input and call services; services enforce authorization and use the request transaction. The database dependency owns request commit/rollback. Separate AsyncSession per request/task.
+Modular monolith: identity, organizations/reviews, events/invitations, bookings/payments, gifts, attendance, notifications/jobs, moderation/metrics/audit. Routes declare typed APIs and delegate to controllers; controllers adapt HTTP/cookies and request policies; services enforce authorization/business rules; repositories execute queries and locks in the request transaction. The database dependency owns request commit/rollback. Separate AsyncSession per request/task.
 
-Source is organized into routes/, services/, auth/, database/, schemas/, domain/, core/, middleware/, jobs/ and commands/ under app/. Service classes use the request's existing transaction; database/connection.py owns the dependency transaction boundary. app/main.py only assembles the application. See [the full file map and dependency explanation](../BACKEND_GUIDE.md).
+Source is organized into routes/, controllers/, services/, repositories/, policies/, integrations/, auth/, database/, schemas/, domain/, core/, middleware/, jobs/ and commands/ under app/. Service classes use the request's existing transaction; database/connection.py owns the dependency transaction boundary. app/main.py only assembles the application. See [the full file map and dependency explanation](../BACKEND_GUIDE.md).
 
 Two React/Vite apps share UI/API-client packages and a repository, but deploy to independent Vercel projects. Each project packages only its selected app and proxies its own `/api`; the public project blocks admin paths, while the admin project forwards only admin APIs. User Google login creates the same custom seven-day opaque session; administrators retain independent passwords, TOTP MFA and their own cookies. No Supabase browser client or database credentials exist in JavaScript.
 

@@ -12,9 +12,9 @@ Custom FastAPI backend for **MerryCircle — Come solo. Find your circle.** Post
 
 The separate React repository is [merrycircle-frontend](https://github.com/gitmen321/merrycircle-frontend). This checkout uses sibling folders named `server` and `merrycircle-frontend` under your workspace.
 
-Start with [the backend structure and dependency guide](docs/BACKEND_GUIDE.md) to understand each folder/file, request flow, authentication, rate limiting and cache policy. Routes are HTTP adapters; service classes contain the existing business actions.
+Start with [the backend structure and dependency guide](docs/BACKEND_GUIDE.md) to understand each folder/file, request flow, authentication, rate limiting and cache policy. Routes declare APIs, controllers adapt HTTP, services enforce business rules, and repositories contain queries and locks. The [layering decision](docs/architecture/LAYERING_DECISION.md) explains transactions, security boundaries and tradeoffs.
 
-The [complete endpoint map](docs/ENDPOINT_MAP.md) links all 64 method/path definitions to their route handlers, service methods, access dependencies, request bodies and response models. Regenerate/check it with `python scripts/export-endpoint-map.py` / `python scripts/export-endpoint-map.py --check`; it reads source and OpenAPI without opening database connections.
+The [complete endpoint map](docs/ENDPOINT_MAP.md) links all 64 method/path definitions to their route handlers, controllers, service methods, repositories, access dependencies, request bodies and response models. Regenerate/check it with `python scripts/export-endpoint-map.py` / `python scripts/export-endpoint-map.py --check`; it reads source and OpenAPI without opening database connections.
 
 The migrated checkout uses `C:\Users\Lenovo\projects\event_organizer\server` and sibling
 `merrycircle-frontend`. See [Part 1 security changes and manual checks](docs/SECURITY_PART1.md)
@@ -25,6 +25,14 @@ index migration 0004, measured query evidence, rollout order, and the manual acc
 
 The [Redis/local testing guide](docs/REDIS_PART3.md) explains TTL, invalidation, bounded LRU,
 PostgreSQL rate-budget cleanup, Redis-outage fallback, and the files/tests implementing those rules.
+
+## Backend code structure
+
+![Layered backend](docs/architecture/images/12-current-backend.png)
+
+`app/routes -> app/controllers -> app/services -> app/repositories -> PostgreSQL`
+
+The existing database dependency owns the request transaction. Auth/media request policies live in `app/policies`; provider code lives in `app/integrations`. Services contain no FastAPI, SQLAlchemy query or rate-limiter imports. See the [file-by-file guide](docs/BACKEND_GUIDE.md) and [editable diagram](docs/architecture/mermaid/12-current-backend.mmd). No new environment settings, dependencies or migrations are required for this refactor.
 
 ## Windows setup
 

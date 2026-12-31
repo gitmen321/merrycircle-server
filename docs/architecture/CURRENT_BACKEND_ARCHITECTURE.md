@@ -8,11 +8,13 @@ This is the current source-based architecture, including Google user sign-in, in
 
 The Mermaid file is authoritative, so this document does not keep a second inline copy that can drift. Rebuild selected images from the frontend with `npm.cmd run diagrams -- 01-system 02-database 12-current-backend`.
 
+See [the layering decision](LAYERING_DECISION.md) and [file guide](../BACKEND_GUIDE.md) for the explicit controller/service/repository boundaries.
+
 ## Request and transaction path
 
 1. Middleware rejects oversized/slow request bodies and long query strings before business handlers run. Request logging adds a correlation ID, timing and safe response headers; API responses use `private, no-store`.
 2. FastAPI validates Pydantic inputs and dispatches the route. All business routes depend on the shared context, which resolves separate web/admin HttpOnly cookies, checks session state, CSRF and exact allowed Origin for mutations, then applies endpoint authorization and rate limits.
-3. Routes call service classes. Services share the request's `AsyncSession` and transaction; reusable rules live in `domain/`. PostgreSQL constraints, row locks and conditional updates protect critical state transitions.
+3. Routes delegate to controllers, which adapt HTTP/cookies and named request policies. Services enforce workflows and object authorization. Repositories own queries, aggregates, keyset paging and row locks; all share the request's `AsyncSession`. Pure rules and identity context live in `domain/`. PostgreSQL constraints and locks protect critical state transitions.
 4. The request database dependency commits on success and rolls back on exceptions. Only after a successful commit does a marked mutation invalidate the public cache. Failed/rolled-back mutations do not invalidate it.
 
 ## Redis and rate-limit design
