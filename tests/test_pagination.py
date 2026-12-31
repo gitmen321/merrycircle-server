@@ -35,7 +35,7 @@ def test_expired_and_modified_cursors_are_rejected(monkeypatch):
     import app.database.pagination as module
 
     token = encode_cursor("value", uuid4(), "scope")
-    for invalid in ["invalid", "!", "x" * 1601, "A" + token[1:]]:
+    for invalid in ["invalid", "!", "x" * 1601, ("B" if token[0] == "A" else "A") + token[1:]]:
         with pytest.raises(DomainError):
             decode_cursor(invalid, "scope")
     monkeypatch.setattr(module.time, "time", lambda: 9999999999)

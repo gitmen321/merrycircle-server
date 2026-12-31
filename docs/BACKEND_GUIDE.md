@@ -1,217 +1,175 @@
-# Understanding the MerryCircle backend
+# Reading the MerryCircle backend
 
-This is the map of the current Python server after the folder refactor. The change reorganizes existing code; it adds no product feature, database table, dependency, or hosting service.
+Updated 2026-12-31. MerryCircle is a layered modular monolith: one FastAPI application, feature-specific classes, a shared relational model and a durable worker. FastAPI does not prescribe one mandatory folder structure. This project now uses explicit routes, controllers, services and repositories so you can follow a request in the same order every time.
 
-## Start with these five files
+Start with the [complete endpoint map](ENDPOINT_MAP.md): every one of the 64 method/path definitions links to its route, controller, service and primary repository. For the tradeoffs behind this structure, read [the layering decision](architecture/LAYERING_DECISION.md).
 
-1. `app/main.py`: creates the FastAPI app and connects its parts.
-2. `app/routes/auth.py`: shows which URLs handle sign-in and registration.
-3. `app/services/auth.py`: contains the actual sign-in and registration actions.
-4. `app/auth/dependencies.py`: checks who is making a request and whether it is allowed.
-5. `app/database/connection.py`: opens the database session and transaction.
+![Current backend layers](architecture/images/12-current-backend.png)
 
-For example, `POST /api/v1/auth/login` enters the route in routes/auth.py. It calls `AuthService.login()` in services/auth.py. That method looks up the account, checks its password, applies rate limits and creates a session cookie through auth/sessions.py. The route returns the result. No SQL query or password check lives in the route function.
+[Editable diagram](architecture/mermaid/12-current-backend.mmd) | [Full-size SVG](architecture/images/12-current-backend.svg)
 
-## Project tree and each file's job
+## The request path
+
+`route -> controller -> service -> repository -> PostgreSQL`
+
+1. **Route:** declares the URL, method, request/response schema and FastAPI dependencies. It delegates the request.
+2. **Security dependency:** resolves the session, checks expiry, app realm, origin, CSRF and generic request budgets. `USER` and `ADMIN` enforce their respective realms.
+3. **Controller:** handles HTTP concerns such as cookies, response headers, request identity and endpoint-specific rate policies, then calls a service.
+4. **Service:** decides whether the action is allowed, checks ownership/membership and business state, coordinates repositories and produces a safe result.
+5. **Repository:** executes parameterized SQLAlchemy queries, pagination, aggregates and row locks using the request's session.
+6. **Transaction dependency:** commits once after success; rolls back on failure. Cache invalidation happens after commit. The controller's response reaches the client after the function-scoped dependency completes.
+
+A controller should not contain a booking rule. A repository should not decide whether the signed-in guest may view a home address. A service should not read a FastAPI Request, set a cookie or execute SQL. Error formatting belongs to centralized error handlers.
+
+## Folder map
 
 ```text
 server/
 |-- app/
-|   |-- __init__.py                 Python package marker
-|   |-- main.py                     Connect routes, middleware, errors and lifecycle
-|   |-- cli.py                      Stable entrypoint: python -m app.cli
-|   |-- worker.py                   Stable entrypoint: python -m app.worker
-|   |
-|   |-- auth/                       Low-level authentication and access checks
-|   |   |-- passwords.py            Argon2 password hashing/checking; token digests
-|   |   |-- sessions.py             Create/rotate sessions; set separate web/admin cookies
-|   |   `-- dependencies.py         Current identity, session expiry, CSRF and admin checks
-|   |
-|   |-- routes/                     HTTP paths, typed inputs and service calls
-|   |   |-- router.py               Collect all route groups in one place
-|   |   |-- auth.py                 Sign-in, registration, logout, recovery and session
-|   |   |-- users.py                Read/update your own account profile
-|   |   |-- organizers.py           Host profile/review, manage events, invitations,
-|   |   |                          guest lists, draw, cancellation, check-in and stats
-|   |   |-- organizations.py        Organization details and membership endpoints
-|   |   |-- events.py               Guest discovery, event details and event reports
-|   |   |-- invitations.py          Invitation context and redemption for guests
-|   |   |-- bookings.py             My bookings, reserve, demo checkout and cancellation
-|   |   |-- gifts.py                Join/leave gifts, exchange status, reveal and withdraw
-|   |   |-- notifications.py        Read inbox and mark notifications read
-|   |   |-- admin.py                Platform review, moderation, reports, audit and metrics
-|   |   `-- health.py               Liveness and database readiness for hosting
-|   |
-|   |-- services/                   Existing business actions, organized into classes
-|   |   |-- base.py                 Shared request database session and identity
-|   |   |-- auth.py                 AuthService: register, sign in/out and recover
-|   |   |-- users.py                UsersService: account profile actions
-|   |   |-- organizers.py           OrganizersService: host profile and review submission
-|   |   |-- organizations.py        OrganizationsService: teams, owners and memberships
-|   |   |-- events.py               EventsService: discover, draft, edit, publish and report
-|   |   |-- invitations.py          InvitationsService: create/revoke/redeem invitation links
-|   |   |-- bookings.py             BookingsService: holds, checkout, refunds, guests,
-|   |   |                          event cancellation, check-in and event statistics
-|   |   |-- gifts.py                GiftsService: opt-in, draw once, reveal and withdraw
-|   |   |-- notifications.py        NotificationsService: inbox queries and read state
-|   |   |-- admin.py                AdminService: review decisions and platform operations
-|   |   |-- identity_helpers.py     Safe profile outputs and organization access helpers
-|   |   |-- shared.py               Shared event authorization, private-field outputs,
-|   |   |                          hold expiry, retry protection and notification outbox
-|   |   `-- metrics.py              Calculate real aggregate counts and simulated totals
-|   |
-|   |-- database/
-|   |   |-- connection.py           SQLAlchemy pools, per-request transaction, database clock
-|   |   `-- models.py               All 23 database table definitions and relationships
-|   |
-|   |-- schemas/
-|   |   `-- api.py                  Pydantic request/response shapes and field validation
-|   |
-|   |-- domain/
-|   |   |-- rules.py                Event timing/eligibility, fee rounding and gift pairing
-|   |   `-- payments.py             Demo payment interface, outcomes and simulator
-|   |
-|   |-- core/
-|   |   |-- config.py               Load .env/environment values and validate settings
-|   |   |-- errors.py               Business exception and require() guard
-|   |   |-- error_handlers.py       Turn exceptions into safe development/production JSON
-|   |   |-- rate_limit.py           PostgreSQL-backed attempt/action counters and limits
-|   |   `-- observability.py        Safe JSON logging, rotation/stdout and slow-query timing
-|   |
-|   |-- middleware/
-|   |   |-- request_logging.py      Request IDs, request timing, unexpected-error logging,
-|   |   |                          safe response and security headers
-|   |   `-- cache.py                Apply private, no-store API response policy
-|   |
-|   |-- jobs/
-|   |   |-- lifecycle.py            Optional hosted worker startup/shutdown with the API
-|   |   `-- worker.py               Durable inbox jobs, leases, retries, expiry and cleanup
-|   |
-|   `-- commands/
-|       |-- cli.py                  Operator actions: seed, reset-demo, recover, make-admin
-|       `-- demo.py                 Guarded development-only demo batch/reset helpers
-|
-|-- migrations/
-|   |-- env.py                      Connect Alembic and register the model metadata
-|   |-- initial_schema.json         Frozen SQL for the initial schema
-|   `-- versions/0001_initial.py    Apply/remove the initial versioned schema
-|
-|-- tests/
-|   |-- conftest.py                 Fixtures, isolated cloud test schema and test identities
-|   |-- test_api_static.py          Health, contract, safe errors/logs and hosted lifecycle
-|   |-- test_domain.py              Business rules, configuration and input checks
-|   `-- test_cloud.py               Real database auth, permissions, races and workflows
-|
-|-- scripts/
-|   |-- export-openapi.py           Export API contract; preserve ordering if unchanged
-|   |-- load-test.py                Small read-only discovery workload and evidence output
-|   |-- build-guides.py             Create/render workflow and hosting PDFs
-|   |-- prepare-design.py           Extract the supplied design-reference package
-|   |-- write-planning-docs.py      Original planning-document generation helper
-|   |-- render-diagrams.mjs         Render editable Mermaid sources as SVG/PNG
-|   `-- puppeteer.json              Browser configuration for diagram rendering
-|
-|-- docs/                          Product rules, architecture, design, testing and guides
-|-- output/pdf/                    Three generated user/admin/hosting PDFs
-|-- .github/workflows/checks.yml    GitHub automated backend checks
-|-- .env                           Private local settings and database credentials; ignored
-|-- .env.example                   Safe setting names/placeholders for another environment
-|-- .gitignore                     Exclude secrets, logs, caches and generated local files
-|-- .venv/                         Local installed Python environment; ignored
-|-- .local/                        Private demo credentials, recovery code and local evidence
-|-- logs/                          Local rotating logs; ignored
-|-- run.py                         Windows-safe local API runner
-|-- render.yaml                    Prepared free Render service configuration
-|-- pyproject.toml                 Dependency declarations and test/lint settings
-|-- uv.lock                        Exact resolved Python dependency versions
-|-- alembic.ini                    Alembic migration tool entry settings
-|-- openapi.json                   Authoritative generated API contract for the frontend
-`-- README.md                      Setup, run, test and guide links
+|   |-- main.py                  Application composition and middleware installation
+|   |-- routes/                  Paths, typed inputs and dependencies
+|   |-- controllers/             HTTP adapters and response/cookie handling
+|   |-- services/                Business workflows and authorization decisions
+|   |-- repositories/            SQL, row locks, projections' data and paging
+|   |-- policies/                Named inbound rate-limit policies
+|   |-- auth/                    Password, Google token, session and MFA helpers
+|   |-- database/                Connections, transaction boundary, models and paging engine
+|   |-- schemas/                 Pydantic API contracts
+|   |-- domain/                  Pure rules, identity context and serialization
+|   |-- integrations/            External provider adapter: Cloudinary
+|   |-- core/                    Configuration, safe errors, logs, Redis and rate algorithm
+|   |-- middleware/              Cross-cutting HTTP limits, logging and cache headers
+|   |-- jobs/                    Worker orchestration and lifecycle
+|   |-- commands/                Explicit operator/development commands
+|   |-- cli.py                   Stable operator entry point
+|   `-- worker.py                Stable worker entry point
+|-- migrations/                  Alembic schema history (head: 0006)
+|-- tests/                       Unit, architecture and isolated cloud regressions
+|-- scripts/                     Contract/doc exporters and operational checks
+|-- docs/                        Product rules, architecture and hosting guides
+|-- openapi.json                 Unchanged generated API contract
+|-- run.py                       Windows-safe local API runner
+|-- pyproject.toml / uv.lock      Dependencies and frozen versions
+|-- render.yaml                  Existing Render configuration
+`-- .env                         Private local settings; Git-ignored
 ```
 
-Each package folder also has a small `__init__.py` marker. Those files identify Python packages; they do not hide endpoint/business logic. Python may generate `__pycache__/`, and tests/tools generate cache folders; these are not application source and are ignored by Git.
+The same feature name appears across layers. For example, booking routes are in `routes/bookings.py`, HTTP adaptation in `controllers/bookings.py`, business rules in `services/bookings.py`, and database operations in `repositories/bookings.py`. Related host actions are routed in `routes/organizers.py` and delegated by its controller to the relevant feature service.
 
-## The folders, in plain language
+## Feature files
 
-- **routes** is the front desk: which URL was called, what input it accepts, and which service should handle it. `routes/router.py` is the one central list of all groups. Keeping separate route files makes auth, users, hosts and admins easy to find.
-- **services** performs the action: reserve a seat, approve a review, create a draft, or join gifting. A service object receives the request's existing database session and identity. It does not create a competing database transaction.
-- **auth** checks passwords, cookies, the signed-in person, request origin and CSRF protection. An ordinary user can host; that never grants admin access.
-- **database** knows how to connect and what is stored. Models are Python classes describing tables. Services use those models through SQLAlchemy.
-- **schemas** describes accepted and returned data. For example, a registration cannot smuggle in an admin flag. Safe outputs keep private venue/gift information out of unauthorized responses.
-- **domain** contains reusable product rules. These helpers remain functions where a class would add no useful state. Payment simulation already uses an interface and implementation class.
-- **core** contains settings, errors, rate limiting and logging used across the app.
-- **middleware** runs around requests. It gives each request a log reference and applies the common response/cache policy.
-- **jobs** processes durable inbox notifications and maintenance, including retry and interrupted-job recovery.
-- **commands** contains operator tools. They do not automatically run when someone opens the website.
+| Feature file | Responsibility |
+| --- | --- |
+| `auth.py` | Password registration/login, session view/logout and recovery; separate user/admin realms |
+| `google_auth.py` | User Google challenge, login and explicit linking; no Google admin login |
+| `users.py` | Safe profile actions; uses the small base persistence API |
+| `organizers.py` | Host profile and demo review submission |
+| `organizations.py` | Teams, membership and owner/manager rules |
+| `events.py` | Discovery, details, drafts, editing, publishing and reports |
+| `invitations.py` | Invitation creation, revocation, context and redemption |
+| `bookings.py` | Holds, simulated checkout/refunds, cancellation, check-in and guest lists |
+| `gifts.py` | Opt-in/interests, draw, private recipient reveal and withdrawal |
+| `notifications.py` | Inbox and read state |
+| `media.py` | Signed upload intentions, ownership, expiry and completion validation |
+| `admin.py` | Allowlisted directories, review decisions, moderation and operations |
+| `health.py` | Liveness and migration-aware database readiness |
 
-The health route is a deliberate small infrastructure exception: it directly checks database readiness. It is not a product business action.
+`routes/router.py` combines feature routers. `controllers/cookies.py` attaches/deletes opaque session cookies. `services/results.py` holds internal authentication results; only their public `view` is returned, never the raw session grant.
 
-## How one request moves through the app
+## Shared files and important boundaries
 
-```text
-Browser sends a request
-  -> Middleware assigns a request ID
-  -> FastAPI checks the route's input schema
-  -> Database dependency opens a transaction
-  -> Auth dependency identifies the person and checks protected actions
-  -> Route calls its service class
-  -> Service applies business rules and reads/writes database models
-  -> Successful transaction commits; a failed transaction rolls back
-  -> Response schema limits the returned fields
-  -> Middleware adds safe headers and records the result
+| File | What to inspect there |
+| --- | --- |
+| `services/base.py` | Per-request service identity and typed repository binding |
+| `services/shared.py` | Event access/privacy projections, eligibility, idempotent commands, notification enqueue policy and gift withdrawal |
+| `services/identity_helpers.py` | Safe account/profile views and organization access checks |
+| `services/metrics.py` | Business calculations over repository aggregates |
+| `repositories/base.py` | Shared session handle, clock, get/add/flush/delete; no commit |
+| `repositories/shared.py` | Queries used by access, event/booking views, idempotency and outbox helpers |
+| `repositories/identity.py` | Email advisory locks, session lookup, cross-realm account lookup and recovery-code consumption |
+| `repositories/identity_helpers.py` | Membership and host-review data needed for safe views/access decisions |
+| `repositories/metrics.py` | Aggregate SQL for counts and simulated financial statistics |
+| `repositories/predicates.py` | Shared occupied-seat SQL predicate |
+| `repositories/rate_limits.py` | Independently committed PostgreSQL attempt counters and bounded cleanup |
+| `repositories/worker.py` | Job claiming, leases, inbox deduplication and maintenance SQL |
+| `repositories/operators.py` | Queries for explicit operator actions and guarded demo reset |
+| `integrations/cloudinary.py` | Cloudinary signing, provider calls and delivery URLs |
+| `services/cloudinary.py` | Compatibility imports only; new provider code belongs in integrations |
+
+ORM objects remain the internal entities for this pragmatic refactor. Services can create or change their attributes; repositories persist them in the same SQLAlchemy identity map. That does not introduce new database sessions or commits. The project does not pretend to implement a fully isolated domain model or interchangeable database engine.
+
+## Authentication and authorization
+
+| File | Purpose |
+| --- | --- |
+| `auth/dependencies.py` | FastAPI `CTX`, `USER`, `ADMIN`; session/origin/CSRF checks and generic read/action budgets |
+| `domain/context.py` | Transport-independent identity plus `authenticated()` and `admin()` guards |
+| `auth/passwords.py` | Argon2 hash/verification and token digests |
+| `auth/accounts.py` | Same-email realm separation and password-distinctness rules |
+| `auth/sessions.py` | Session issue/rotation; returns an internal grant, never sets HTTP cookies |
+| `auth/google.py` | Official Google ID-token verification and cached Google public keys |
+| `auth/mfa.py` | TOTP verification, encrypted secrets and one-use recovery/replay rules |
+| `controllers/auth.py` | Login attempt budgets, cookie handling and MFA attempt phase |
+| `controllers/google_auth.py` | Challenge/subject budgets, verified Google proof and cookie adaptation |
+| `policies/rate_limits.py` | Named auth/media request policies and their existing numerical budgets |
+
+Rate checks have more than one valid boundary. IP-level limits happen before password/provider work. The administrator factor budget happens after a valid password identifies the account and before factor verification. Moving that check to a decorator at the very beginning would change its security meaning. No service imports the rate-limit engine.
+
+## Database connections, transactions and races
+
+`database/connection.py` constructs the small runtime pool and per-request transaction. It also provides a separate one-connection pool for committed attempt counters. `database/models.py` defines tables, foreign keys, constraints and indexes. `database/pagination.py` implements scoped cursor parsing and stable keyset queries; repositories choose filters/order and call it.
+
+Repositories receive the same `AsyncSession` from a controller. Shared helpers adapt that handle to their own repository with `coerce()`; they do not open another connection. Services never commit. This preserves existing event-before-booking locks, idempotency serialization, optimistic edit versions, payment/refund uniqueness and gift-draw constraints. The worker owns each job transaction explicitly.
+
+The rate repository intentionally owns a separate, short transaction: a failed login/business action must not roll back its attempt count. Readiness intentionally uses its own short-lived read connection. Those exceptions are explicit, not accidental service commits.
+
+## Redis and worker code
+
+`core/redis_cache.py` owns the TLS Redis client, timeouts, bounded cache/LRU operations, TTL, epochs and fallback. `repositories/events.py` composes the discovery SQL and conservative cached-ID lookup. Cache hits still rebuild eligible rows from PostgreSQL and private fields from safe service projections. `database/connection.py` invalidates after commit.
+
+`core/rate_limit.py` combines authoritative PostgreSQL budgets (`repositories/rate_limits.py`) with optional atomic Redis token buckets. Redis loss falls back to PostgreSQL; PostgreSQL failure cannot safely authorize a protected attempt. See [Redis behavior and tests](REDIS_PART3.md).
+
+`jobs/worker.py` orchestrates job leases/retries and maintenance using `repositories/worker.py`. `jobs/lifecycle.py` optionally runs the same worker in the hosted pilot's API process. The standalone entry point remains `python -m app.worker`. Notifications are durable in-app inbox jobs, not SMTP, Celery or an external broker.
+
+## Errors and middleware
+
+- `core/errors.py`: transport-independent `DomainError` and `require()`.
+- `core/error_handlers.py`: validation, business and unexpected-error responses; safe production text.
+- `core/observability.py`: redacted JSON logging and slow-query timing.
+- `middleware/request_logging.py`: request ID, timing, security headers and unexpected-error capture.
+- `middleware/request_limits.py`: body/query/read-time protection.
+- `middleware/cache.py`: private/no-store response helper.
+
+Do not wrap every service in `try/except Exception`. Let domain errors reach the central handler and transaction dependency. Catch only a failure with a defined recovery strategy, such as Redis/provider availability or a worker retry.
+
+## Run and verify locally
+
+No new environment variables, packages or database migrations are introduced by this refactor. Keep your existing private `.env`.
+
+```powershell
+cd C:\Users\Lenovo\projects\event_organizer\server
+.\.venv\Scripts\python.exe run.py
 ```
 
-FastAPI resolves validation and dependencies as part of the same request; the diagram is a reading guide, not a promise that all validation happens before every dependency. Database locks, authorization checks and retry keys stay in the same places in the business actions as before the move.
+In a second terminal:
 
-For a concrete booking: `routes/bookings.py` accepts the request, `BookingsService.reserve()` in `services/bookings.py` applies existing eligibility/capacity rules, `services/shared.py` supplies retry protection and event locking helpers, and `database/connection.py` provides the transaction. `schemas/api.py` defines the safe booking result.
+```powershell
+.\.venv\Scripts\python.exe -m pytest -m "not integration" -q
+.\.venv\Scripts\ruff.exe check app tests
+.\.venv\Scripts\python.exe scripts/export-endpoint-map.py --check
+```
 
-## Authentication, rate limiting and caching
+For cloud integration tests, explicitly opt into the fixed isolated test schema, and run only one suite at a time:
 
-Authentication is still custom FastAPI with database-backed sessions. There is no JWT library and no Supabase Auth integration. User passwords are Argon2 hashes in PostgreSQL; the browser holds an HttpOnly session cookie, and the database stores its digest and expiry. Admin and web sessions stay separate. The development seed file is a private testing copy of generated demo credentials, not the login database.
+```powershell
+$env:TEST_DATABASE_CONFIRM_ISOLATED='true'
+.\.venv\Scripts\python.exe -m pytest -m integration -q
+```
 
-Rate limiting is in `core/rate_limit.py`. It uses the existing rate_buckets table and a small independent database pool, so a rejected sign-in cannot erase its failed-attempt count by rolling back the main request. Policies are called from the auth dependency and relevant services.
+That suite resets only `merrycircle_test`. It does not reset the application schema. Optional live Cloudinary/Redis checks have separate opt-ins. `tests/test_architecture.py` guards boundaries, unresolved repository calls and handler-name collisions; `tests/test_cloud_races.py` exercises real concurrent bookings, retry deduplication, checkout/cancellation, event versions and check-in/cancellation.
 
-There is no Redis, event-data cache or shared private-result cache. `middleware/cache.py` applies `Cache-Control: private, no-store`. Some private endpoints additionally set `Vary: Cookie`. The `lru_cache` decorators in configuration/connection setup only reuse settings and connection-factory objects inside the Python process; they do not cache people's account, booking or gift results.
+Manual checks before rollout: sign in with Google, confirm guest/host navigation, save/publish a draft, redeem an invitation, reserve/checkout/cancel, join gifts and reveal only an authorized recipient, then test admin password/MFA, review/moderation and failed-job visibility. Ensure rejected cross-account/admin operations still fail safely. Deploy only the reviewed refactor branch after validation; there is no new migration to apply for this change.
 
-## Dependencies and why they are here
+For dependencies, command explanations and current hosting, see [stack and operations](STACK_AND_OPERATIONS.md).
 
-| Dependency | Purpose in this server |
-|---|---|
-| Python 3.12 | Application language; async network/database operations and standard-library utilities |
-| FastAPI | HTTP endpoints, dependency injection, validation integration and OpenAPI documentation |
-| Uvicorn | Runs the FastAPI application as an ASGI web server locally/on Render |
-| Pydantic | Typed input/output models and validation; supplied through the existing FastAPI/settings dependencies |
-| pydantic-settings | Reads environment variables/.env and validates runtime configuration |
-| SQLAlchemy | ORM table classes, async sessions, transactions, queries and row locks |
-| psycopg[binary] | Actual PostgreSQL connection/driver used by SQLAlchemy; Supabase is the cloud database host |
-| Alembic | Versioned schema migrations; changing a model alone does not migrate a deployed database |
-| argon2-cffi | Password hashing and verification; passwords are not stored as reversible plaintext in the users table |
-| email-validator | Validates email syntax; it does not prove that someone owns an address |
-| tzdata | Consistent named time zones, including on Windows where system zone data may be missing |
-| pytest | Runs automated tests |
-| pytest-asyncio | Runs async API/database tests with the correct event loop |
-| HTTPX | HTTP client for test requests, smoke checks and the small read-only load script |
-| Ruff | Checks Python imports/style mistakes and formats the source |
-| uv | Installs/runs the locked Python environment; uv.lock keeps versions repeatable |
-
-ReportLab and PyMuPDF belong only to the optional guide-building tools installed separately under the workspace's tmp/pdf-tools. Mermaid/Puppeteer belong to documentation rendering. They are not new backend runtime dependencies. The frontend has its own JavaScript toolchain in its separate repository.
-
-No dependency was added by this refactor. No new JWT, cache, background-job framework, repository abstraction or payment provider was introduced.
-
-## Documentation and generated assets
-
-- `docs/product/`: product specification, approved decisions, business rules and user workflows.
-- `docs/architecture/`: system, database, security, concurrency and gift-exchange explanations.
-- `docs/architecture/mermaid/`: editable diagram sources; matching `images/` SVG and PNG files are rendered versions. Prefixes 01-11 cover system, database, ownership, event lifecycle, booking lifecycle, last-seat race, checkout, gifts, review, journeys and theme persistence.
-- `docs/design/`: design tokens/system notes, frame index and discrepancies with examples.
-- `docs/workflows/`: editable plain-language participant/organizer and admin guides.
-- `docs/evidence/`: verification status and the recorded read-only load measurement.
-- `docs/HOSTING_RENDER_VERCEL.md`: hosting sequence, variables, secret placement and live checks.
-- `docs/IMPLEMENTATION_PLAN.md`, `TEST_PLAN.md`, `DEMO_WALKTHROUGH.md` and `PARTNER_OVERVIEW.md`: original plan, acceptance coverage, demo and product explanation.
-- `output/pdf/`: rendered Users and Organizers, Admin Workflow, and Hosting Guide documents.
-
-## What remains unchanged
-
-The 51 existing endpoint business bodies were preserved when moved into service methods. Full OpenAPI content is unchanged, including URLs, request/response schemas, operation IDs and tags. All 23 database tables and the existing migration stay the same. Local `run.py`, `python -m app.cli`, `python -m app.worker`, and Render's `app.main:app` entrypoint still work. The two root command modules are intentionally tiny launchers into their categorized implementations.
-
-The configured authentication, private fields, holds, gift rules, fees, simulation labels, environment handling and hosting choices are unchanged. Deployment remains a separate next step after reviewing this guide.
+Automated results for this refactor are recorded in [verification evidence](evidence/LAYERED_REFACTOR.md).

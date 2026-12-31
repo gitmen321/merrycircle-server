@@ -5,12 +5,11 @@ import logging
 
 import pyotp
 from cryptography.fernet import Fernet, InvalidToken
-from sqlalchemy import select
 
 from app.auth.passwords import digest
 from app.core.config import settings
 from app.core.errors import DomainError
-from app.database.models import AdminRecoveryCode
+from app.repositories.identity import IdentityRepository
 
 
 def cipher():
@@ -51,14 +50,8 @@ async def verify_factor(db, user, data, now):
     if not user.admin_mfa_secret or user.admin_mfa_last_step < 0:
         return False
     if data.recovery_code:
-        row = await db.scalar(
-            select(AdminRecoveryCode)
-            .where(
-                AdminRecoveryCode.user_id == user.id,
-                AdminRecoveryCode.token_hash == digest(data.recovery_code),
-                AdminRecoveryCode.used_at.is_(None),
-            )
-            .with_for_update()
+        row = await IdentityRepository.coerce(db).lock_unused_admin_recovery_code(
+            user.id, digest(data.recovery_code)
         )
         if row is None:
             return False

@@ -1,14 +1,14 @@
 import secrets
+from dataclasses import dataclass, field
 from datetime import timedelta
 
-from fastapi import Request, Response
+from fastapi import Request
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.auth.passwords import digest
-from app.core.config import settings
 from app.core.errors import require
-from app.database.connection import clock
 from app.database.models import Session, User
+from app.repositories.base import BaseRepository
 
 
 def kind_for(request: Request):
@@ -20,14 +20,22 @@ def cookie_name(kind):
     return "mc_admin" if kind == "admin" else "mc_web"
 
 
-async def new_session(
-    db: AsyncSession, response: Response, kind: str, user: User | None = None, old: Session | None = None
+@dataclass(frozen=True)
+class SessionGrant:
+    row: Session
+    token: str = field(repr=False)
+    max_age: int
+
+
+async def issue_session(
+    repository: BaseRepository | AsyncSession, kind: str, user: User | None = None, old: Session | None = None
 ):
+    repository = BaseRepository.coerce(repository)
     require(kind in {"web", "admin"}, "INVALID_SESSION", "Sign-in is unavailable.", 403)
     require(
         user is None or user.is_admin == (kind == "admin"), "INVALID_SESSION", "Sign-in is unavailable.", 403
     )
-    now = await clock(db)
+    now = await repository.now()
     token = secrets.token_urlsafe(32)
     seconds = 8 * 3600 if kind == "admin" else 7 * 86400
     if user is None:
@@ -43,15 +51,6 @@ async def new_session(
     )
     if old:
         old.revoked = True
-    db.add(row)
-    await db.flush()
-    response.set_cookie(
-        cookie_name(kind),
-        token,
-        httponly=True,
-        secure=settings().cookie_secure,
-        samesite="lax",
-        max_age=seconds,
-        path="/api/v1",
-    )
-    return row
+    repository.add(row)
+    await repository.flush()
+    return SessionGrant(row=row, token=token, max_age=seconds)

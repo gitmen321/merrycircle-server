@@ -12,7 +12,7 @@ uses automatic quality/format and limited responsive widths. The original local
 JPEGs remain in the repository for fixtures/reference, but are no longer emitted
 into either frontend production bundle.
 
-Local `server/.env` and `.env.example` now use:
+Configure these names privately in local settings or the hosting secret store; no templates are tracked:
 
 ```dotenv
 CLOUDINARY_CLOUD_NAME=dsupae09p
@@ -44,7 +44,7 @@ deleted afterward. The four curated images were not modified.
 | `app/routes/media.py` | Thin upload-intent and finalization routes. |
 | `app/schemas/media.py` | Strict request schema and generated response contract. |
 | `app/services/media.py` | Identity/management checks, rate limits, idempotency, validation and metadata state. |
-| `app/services/cloudinary.py` | Official pinned SDK, fixed upload parameters, provider lookup and delivery URLs. |
+| `app/integrations/cloudinary.py` | Official pinned SDK, fixed upload parameters, provider lookup and delivery URLs. |
 | `app/database/models.py` | `CoverAsset` metadata model. |
 | `migrations/versions/0002_cover_assets.py` | Additive table, wider event cover reference, grants and RLS. |
 

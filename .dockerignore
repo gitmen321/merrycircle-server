@@ -1,0 +1,23 @@
+# Allowlist the build context. Private settings never enter any image layer.
+**
+!Dockerfile
+!pyproject.toml
+!uv.lock
+!alembic.ini
+!app/
+!app/**
+!migrations/
+!migrations/**
+!scripts/
+!scripts/container-entrypoint.py
+!scripts/container-healthcheck.py
+**/__pycache__/
+**/*.py[cod]
+**/.env*
+**/*.env
+**/*.env.*
+**/env.example
+**/env.*.example
+**/secrets/
+**/*.pem
+**/*.key

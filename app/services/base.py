@@ -1,11 +1,13 @@
 """One service instance uses the request's existing transaction and identity."""
 
-from sqlalchemy.ext.asyncio import AsyncSession
-
-from app.auth.dependencies import Context
+from app.domain.context import Context
+from app.repositories.base import BaseRepository
 
 
 class BaseService:
-    def __init__(self, db: AsyncSession, ctx: Context):
-        self.db = db
+    repository_type = BaseRepository
+    repository: BaseRepository
+
+    def __init__(self, repository: BaseRepository, ctx: Context):
+        self.repository = self.repository_type.coerce(repository)
         self.ctx = ctx

@@ -1,49 +1,27 @@
 from uuid import UUID
 
-from fastapi import Response
-from sqlalchemy import func, select
-
 from app.core.errors import require
-from app.database.connection import clock
-from app.database.models import Assignment, Booking, Enrollment, User
+from app.database.models import Assignment, Enrollment, User
 from app.domain.rules import gift_cycle
+from app.repositories.gifts import GiftsRepository
 from app.schemas.api import Preferences, RecipientView, Result
 from app.services.base import BaseService
 from app.services.shared import command, eligible, get_event, notify, withdraw_gift
 
 
 class GiftsService(BaseService):
-    async def gift_status(self, event_id: UUID, response: Response):
-        db = self.db
+    repository_type = GiftsRepository
+    repository: GiftsRepository
+
+    async def gift_status(self, event_id: UUID):
+        repository = self.repository
         ctx = self.ctx
         user = ctx.authenticated()
-        event = await get_event(db, event_id, user)
-        own = await db.scalar(
-            select(Enrollment).where(Enrollment.event_id == event.id, Enrollment.user_id == user.id)
-        )
-        confirmed = bool(
-            await db.scalar(
-                select(Booking.id).where(
-                    Booking.event_id == event.id,
-                    Booking.user_id == user.id,
-                    Booking.state == "CONFIRMED",
-                )
-            )
-        )
-        count = await db.scalar(
-            select(func.count())
-            .select_from(Enrollment)
-            .join(Booking, Booking.id == Enrollment.booking_id)
-            .where(
-                Enrollment.event_id == event.id, Enrollment.withdrawn.is_(False), Booking.state == "CONFIRMED"
-            )
-        )
-        withdrawn = await db.scalar(
-            select(func.count())
-            .select_from(Enrollment)
-            .where(Enrollment.event_id == event.id, Enrollment.withdrawn.is_(True))
-        )
-        response.headers["Cache-Control"] = "private, no-store"
+        event = await get_event(repository, event_id, user)
+        own = await self.repository.enrollment_for_guest(event, user)
+        confirmed = bool(await self.repository.confirmed_booking_id(event, user))
+        count = await self.repository.active_enrollment_count(event)
+        withdrawn = await self.repository.withdrawn_enrollment_count(event)
         return {
             "enabled": event.gift_enabled,
             "confirmed_seat": confirmed,
@@ -56,15 +34,15 @@ class GiftsService(BaseService):
             "hint": own.hint if own else "",
             "deadline": event.gift_opt_in_deadline,
             "planned_draw_time": event.planned_draw_time,
-            "server_time": await clock(db),
+            "server_time": await repository.now(),
         }
 
     async def enroll(self, event_id: UUID, data: Preferences):
-        db = self.db
+        repository = self.repository
         ctx = self.ctx
         user = ctx.authenticated()
-        event = await get_event(db, event_id, user, lock=True)
-        now = await eligible(db, event)
+        event = await get_event(repository, event_id, user, lock=True)
+        now = await eligible(repository, event)
         require(
             event.gift_enabled
             and event.gift_opt_in_deadline
@@ -73,58 +51,50 @@ class GiftsService(BaseService):
             "ENROLLMENT_CLOSED",
             "Gift enrollment is closed.",
         )
-        booking = await db.scalar(
-            select(Booking).where(
-                Booking.event_id == event.id, Booking.user_id == user.id, Booking.state == "CONFIRMED"
-            )
-        )
+        booking = await self.repository.confirmed_booking(event, user)
         require(booking, "CONFIRMED_SEAT_REQUIRED", "Confirm your seat before joining gifting.", 403)
-        row = await db.scalar(
-            select(Enrollment).where(Enrollment.event_id == event.id, Enrollment.user_id == user.id)
-        )
+        row = await self.repository.enrollment_for_guest(event, user)
         if row is None:
             row = Enrollment(event_id=event.id, user_id=user.id, booking_id=booking.id)
-            db.add(row)
+            repository.add(row)
         row.booking_id = booking.id
         row.interests, row.hint, row.withdrawn = list(dict.fromkeys(data.interests)), data.hint, False
-        await db.flush()
+        await repository.flush()
         return Result(id=row.id, status="ENROLLED")
 
     async def leave(self, event_id: UUID):
-        db = self.db
+        repository = self.repository
         ctx = self.ctx
         user = ctx.authenticated()
-        event = await get_event(db, event_id, user, lock=True)
-        now = await clock(db)
+        event = await get_event(repository, event_id, user, lock=True)
+        now = await repository.now()
         require(
             not event.drawn_at and event.gift_opt_in_deadline and now < event.gift_opt_in_deadline,
             "ENROLLMENT_CLOSED",
             "Enrollment closed. Use withdrawal if a draw is complete.",
         )
-        await withdraw_gift(db, event, user.id)
+        await withdraw_gift(repository, event, user.id)
         return Result(status="LEFT_EXCHANGE")
 
     async def draw(self, event_id: UUID, idempotency_key: str | None):
-        db = self.db
+        repository = self.repository
         ctx = self.ctx
         user = ctx.authenticated()
 
         async def auth():
-            await get_event(db, event_id, user, management=True)
+            await get_event(repository, event_id, user, management=True)
 
         async def action():
-            event = await get_event(db, event_id, user, management=True, lock=True)
+            event = await get_event(repository, event_id, user, management=True, lock=True)
             if event.drawn_at:
-                count = await db.scalar(
-                    select(func.count()).select_from(Assignment).where(Assignment.event_id == event.id)
-                )
+                count = await self.repository.assignment_count(event)
                 return {
                     "id": str(event.id),
                     "status": "DRAW_COMPLETE",
                     "count": count,
                     "already_completed": True,
                 }
-            now = await eligible(db, event)
+            now = await eligible(repository, event)
             require(
                 event.gift_enabled
                 and event.gift_opt_in_deadline
@@ -135,22 +105,11 @@ class GiftsService(BaseService):
                 "DRAW_TOO_EARLY",
                 "Wait until enrollment and the planned draw time have passed.",
             )
-            rows = (
-                await db.scalars(
-                    select(Enrollment)
-                    .join(Booking, Enrollment.booking_id == Booking.id)
-                    .where(
-                        Enrollment.event_id == event.id,
-                        Enrollment.withdrawn.is_(False),
-                        Booking.state == "CONFIRMED",
-                    )
-                    .order_by(Enrollment.id)
-                )
-            ).all()
+            rows = (await self.repository.eligible_enrollments(event)).all()
             for giver_id, recipient_id in gift_cycle([r.id for r in rows]):
                 recipient = next(r for r in rows if r.id == recipient_id)
-                account = await db.get(User, recipient.user_id)
-                db.add(
+                account = await repository.get(User, recipient.user_id)
+                repository.add(
                     Assignment(
                         event_id=event.id,
                         giver_id=giver_id,
@@ -165,7 +124,7 @@ class GiftsService(BaseService):
             event.drawn_at = now
             for row in rows:
                 await notify(
-                    db,
+                    repository,
                     row.user_id,
                     "GIFT_AVAILABLE",
                     f"/events/{event.id}/gifts/reveal",
@@ -178,30 +137,24 @@ class GiftsService(BaseService):
                 "already_completed": False,
             }
 
-        return await command(db, user, f"draw:{event_id}", idempotency_key, {}, auth, action)
+        return await command(repository, user, f"draw:{event_id}", idempotency_key, {}, auth, action)
 
-    async def recipient(self, event_id: UUID, response: Response):
-        db = self.db
+    async def recipient(self, event_id: UUID):
+        repository = self.repository
         ctx = self.ctx
         user = ctx.authenticated()
-        event = await get_event(db, event_id, user)
+        event = await get_event(repository, event_id, user)
         require(
             event.drawn_at and not event.suspended and event.status not in {"CANCELLED"},
             "RECIPIENT_UNAVAILABLE",
             "Your exchange is not available.",
             404,
         )
-        own = await db.scalar(
-            select(Enrollment).where(Enrollment.event_id == event.id, Enrollment.user_id == user.id)
-        )
+        own = await self.repository.enrollment_for_guest(event, user)
         require(own is not None)
-        assignment = await db.scalar(
-            select(Assignment).where(Assignment.event_id == event.id, Assignment.giver_id == own.id)
-        )
+        assignment = await self.repository.assignment_for_giver(event, own)
         require(assignment is not None)
-        target = await db.get(Enrollment, assignment.recipient_id)
-        response.headers["Cache-Control"] = "private, no-store"
-        response.headers["Vary"] = "Cookie"
+        target = await repository.get(Enrollment, assignment.recipient_id)
         return RecipientView(
             **assignment.recipient_snapshot,
             recipient_withdrawn=target.withdrawn,
@@ -210,17 +163,17 @@ class GiftsService(BaseService):
         )
 
     async def withdrawal(self, event_id: UUID, idempotency_key: str | None):
-        db = self.db
+        repository = self.repository
         ctx = self.ctx
         user = ctx.authenticated()
 
         async def auth():
-            await get_event(db, event_id, user)
+            await get_event(repository, event_id, user)
 
         async def action():
-            event = await get_event(db, event_id, user, lock=True)
+            event = await get_event(repository, event_id, user, lock=True)
             require(event.drawn_at, "DRAW_NOT_COMPLETE", "Use leave exchange before the draw.")
-            await withdraw_gift(db, event, user.id)
+            await withdraw_gift(repository, event, user.id)
             return {"id": str(event.id), "status": "HOST_NOTIFIED"}
 
-        return await command(db, user, f"gift-withdraw:{event_id}", idempotency_key, {}, auth, action)
+        return await command(repository, user, f"gift-withdraw:{event_id}", idempotency_key, {}, auth, action)

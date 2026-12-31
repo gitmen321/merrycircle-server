@@ -25,9 +25,9 @@ normal PostgreSQL vacuuming; physical files need not shrink immediately. No iden
 
 Files:
 
-- `app/core/rate_limit.py`: PostgreSQL counters, cleanup, Redis token bucket.
+- `app/core/rate_limit.py`: rate algorithm and Redis token bucket; `app/repositories/rate_limits.py`: PostgreSQL counters and bounded cleanup.
 - `app/core/redis_cache.py`: TLS Redis client, short timeouts, circuit breaker, TTL, bounded LRU and epochs.
-- `app/services/events.py`: first-page cursor discovery cache integration and fresh eligibility checks.
+- `app/repositories/events.py`: discovery query/cache integration and fresh eligibility checks; `app/services/events.py`: input policy and safe views.
 - `app/database/connection.py`: invalidation after successful mutation commit.
 - `app/auth/dependencies.py`: marks mutation transactions for invalidation.
 - `app/middleware/cache.py`: browser no-store policy, separate from server-side caching.

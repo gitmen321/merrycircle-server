@@ -1,10 +1,28 @@
+%%{init: {"theme":"base","themeVariables":{"fontFamily":"Arial","fontSize":"16px","lineColor":"#52756a","edgeLabelBackground":"#FFFBF4"},"flowchart":{"nodeSpacing":30,"rankSpacing":54,"wrappingWidth":300}}}%%
 flowchart LR
-  UI[Shared UI and tokens] --> Web[Event React application]
-  UI --> Admin[Separate admin React application]
-  Web --> Proxy[Same-origin API proxy]
-  Admin --> Proxy
-  Proxy --> API[Custom FastAPI modular monolith]
-  API --> DB[(Supabase PostgreSQL)]
-  Worker[Separate Python worker] --> DB
-  API --> Logs[Redacted JSON logs]
-  Worker --> Logs
+  subgraph FRONT["One frontend repository / two independent Vercel projects"]
+    direction TB
+    WEB["User React PWA<br/>Google / guest and host<br/>Own API proxy blocks admin paths"]
+    ADMIN["Admin React app<br/>Password + TOTP MFA<br/>Own proxy forwards only admin APIs"]
+  end
+  WEB -->|"Browser sign-in"| GOOGLE["Google Identity Services<br/>Signed ID tokens / public keys"]
+  WEB --> API["Custom FastAPI backend<br/>Native Render or non-root Docker image<br/>Sessions / authorization / transactions"]
+  ADMIN --> API
+  API -->|"Verify identity proof"| GOOGLE
+  API -->|"Limited runtime role"| PG[("Supabase PostgreSQL<br/>Source of truth<br/>Accounts, events, bookings and jobs")]
+  API -->|"TTL / LRU cache + token buckets"| REDIS[("TLS Redis<br/>Optional acceleration<br/>PostgreSQL fallback")]
+  API -->|"Authorize and verify covers"| MEDIA["Cloudinary<br/>Cover storage and optimized delivery"]
+  WEB -->|"Signed device uploads / image delivery"| MEDIA
+  API -. "Hosted pilot: supervised task" .-> WORKER["Durable Python worker<br/>Inbox jobs / leases / retries<br/>Optional separate process"]
+  WORKER <-->|"Claim jobs / save inbox notifications"| PG
+  API --> LOGS["Redacted JSON logs<br/>Render stdout / local files"]
+  WORKER --> LOGS
+  BUILD["GitHub Actions<br/>Frozen dependencies / unit and cloud tests<br/>Docker build and HTTP security smoke"] -. "Build / verify" .-> API
+  OPS["Operator / CI<br/>Alembic + isolated tests"] -->|"Separate migration role"| PG
+  classDef application fill:#fffefa,stroke:#103e33,color:#103e33,stroke-width:2px;
+  classDef external fill:#e8f0e9,stroke:#52756a,color:#103e33;
+  classDef data fill:#fff1c6,stroke:#8b6c21,color:#41320a;
+  class WEB,ADMIN,API,WORKER application;
+  class GOOGLE,MEDIA,LOGS,OPS,BUILD external;
+  class PG,REDIS data;
+  style FRONT fill:#f1f5ee,stroke:#91aa9b,color:#103e33;
