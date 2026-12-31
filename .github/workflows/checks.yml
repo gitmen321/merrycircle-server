@@ -15,7 +15,7 @@ jobs:
           version: '0.14.0'
           python-version: '3.12'
       - run: uv sync --frozen
-      - run: uv run ruff check app tests migrations/versions/0005_admin_isolation.py migrations/versions/0006_google_signin.py
+      - run: uv run ruff check app tests scripts/container-entrypoint.py scripts/container-healthcheck.py scripts/check-container-image.py migrations/versions/0005_admin_isolation.py migrations/versions/0006_google_signin.py
       - run: uv run pytest -m 'not integration' -q
       - name: Production dependency build and startup imports
         env:
@@ -35,3 +35,64 @@ jobs:
           else
             uv run pytest -m integration -q
           fi
+  container:
+    name: Build and smoke-test backend container
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - name: Validate Compose without private environment files
+        env:
+          MERRYCIRCLE_RUNTIME_ENV_FILE: /dev/null
+          MERRYCIRCLE_MIGRATION_ENV_FILE: /dev/null
+        run: docker compose config --quiet
+      - name: Add synthetic private-file canaries to the build context
+        run: |
+          printf 'NOT_A_SECRET=build-exclusion-canary\n' > .env
+          printf 'NOT_A_SECRET=build-exclusion-canary\n' > docker.env.example
+          printf 'NOT_A_SECRET=build-exclusion-canary\n' > app/.env.canary
+          printf 'NOT_A_SECRET=build-exclusion-canary\n' > app/private.env
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          target: runtime
+          load: true
+          push: false
+          tags: merrycircle-server:ci
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+      - name: Start API image without database or provider credentials
+        run: |
+          smoke_secret=$(python -c 'import secrets; print(secrets.token_urlsafe(48))')
+          docker run --detach --name merrycircle-smoke \
+            --read-only --tmpfs /tmp:rw,size=64m,mode=1777 \
+            --cap-drop ALL --security-opt no-new-privileges:true \
+            --health-interval 1s --health-start-period 1s \
+            --env ENVIRONMENT=production --env COOKIE_SECURE=true \
+            --env SECRET_KEY="$smoke_secret" --env PORT=18080 \
+            --publish 127.0.0.1:18080:18080 merrycircle-server:ci
+          curl --fail --silent --retry 20 --retry-connrefused --retry-delay 1 \
+            http://127.0.0.1:18080/health/live
+      - name: Audit image and health behavior
+        run: |
+          docker exec -i merrycircle-smoke python - < scripts/check-container-image.py
+          docker run --rm merrycircle-server:ci cli --help
+          python - <<'PY'
+          import subprocess
+          result = subprocess.run(["docker", "run", "--rm", "merrycircle-server:ci", "migrate", "current"], capture_output=True, text=True)
+          assert result.returncode == 2, "A migration must require explicit operator credentials"
+          assert "separate MIGRATION_DATABASE_URL" in result.stderr
+          PY
+          for attempt in $(seq 1 20); do
+            if [ "$(docker inspect --format '{{.State.Health.Status}}' merrycircle-smoke)" = healthy ]; then
+              exit 0
+            fi
+            sleep 1
+          done
+          exit 1
+      - name: Container logs and cleanup
+        if: always()
+        run: |
+          docker logs merrycircle-smoke 2>/dev/null || true
+          docker rm --force merrycircle-smoke 2>/dev/null || true

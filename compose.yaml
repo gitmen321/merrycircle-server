@@ -1,0 +1,47 @@
+name: merrycircle
+
+# Only backend processes are containers; PostgreSQL, Redis and media stay hosted.
+x-runtime: &runtime
+  image: merrycircle-server:local
+  build:
+    context: .
+    target: runtime
+  env_file:
+    - ${MERRYCIRCLE_RUNTIME_ENV_FILE:-.env.runtime}
+  environment:
+    LOG_TO_STDOUT: "true"
+    RUN_WORKER_IN_API: "false"
+    PORT: "8000"
+  init: true
+  read_only: true
+  tmpfs:
+    - /tmp:size=64m,mode=1777
+  cap_drop:
+    - ALL
+  security_opt:
+    - no-new-privileges:true
+  restart: unless-stopped
+  stop_grace_period: 30s
+
+services:
+  api:
+    <<: *runtime
+    command: ["api"]
+    ports:
+      - "127.0.0.1:${MERRYCIRCLE_HTTP_PORT:-8000}:8000"
+
+  worker:
+    <<: *runtime
+    command: ["worker"]
+    healthcheck:
+      disable: true
+
+  migrate:
+    <<: *runtime
+    profiles: ["tools"]
+    env_file:
+      - ${MERRYCIRCLE_MIGRATION_ENV_FILE:-.env.migrations}
+    command: ["migrate", "upgrade", "head"]
+    restart: "no"
+    healthcheck:
+      disable: true
