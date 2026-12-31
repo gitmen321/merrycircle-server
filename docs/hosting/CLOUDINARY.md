@@ -12,7 +12,7 @@ uses automatic quality/format and limited responsive widths. The original local
 JPEGs remain in the repository for fixtures/reference, but are no longer emitted
 into either frontend production bundle.
 
-Local `server/.env` and `.env.example` now use:
+Configure these names privately in local settings or the hosting secret store; no templates are tracked:
 
 ```dotenv
 CLOUDINARY_CLOUD_NAME=dsupae09p

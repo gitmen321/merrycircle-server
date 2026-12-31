@@ -51,7 +51,7 @@ server/
 |-- run.py                       Windows-safe local API runner
 |-- pyproject.toml / uv.lock      Dependencies and frozen versions
 |-- render.yaml                  Existing Render configuration
-`-- .env.example                 Public template; real .env is private
+`-- .env                         Private local settings; Git-ignored
 ```
 
 The same feature name appears across layers. For example, booking routes are in `routes/bookings.py`, HTTP adaptation in `controllers/bookings.py`, business rules in `services/bookings.py`, and database operations in `repositories/bookings.py`. Related host actions are routed in `routes/organizers.py` and delegated by its controller to the relevant feature service.
