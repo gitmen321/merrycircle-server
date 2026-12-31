@@ -3,6 +3,7 @@ from uuid import UUID
 from fastapi import APIRouter, Header, Query
 
 from app.auth.dependencies import CTX, USER
+from app.controllers.events import EventsController
 from app.database.connection import DB
 from app.schemas.api import (
     CursorResponse,
@@ -11,7 +12,6 @@ from app.schemas.api import (
     ReportInput,
     Result,
 )
-from app.services.events import EventsService
 
 router = APIRouter(prefix="/api/v1")
 
@@ -39,7 +39,7 @@ async def discovery(
     cursor: str | None = Query(None, max_length=1600),
     include_total: bool = False,
 ):
-    return await EventsService(db, ctx).discovery(
+    return await EventsController(db, ctx).discovery(
         city=city,
         category=category,
         theme=theme,
@@ -63,7 +63,7 @@ async def discovery(
     tags=["Events and invitations"],
 )
 async def detail(event_id: UUID, db: DB, ctx: CTX):
-    return await EventsService(db, ctx).detail(event_id=event_id)
+    return await EventsController(db, ctx).detail(event_id=event_id)
 
 
 @router.post(
@@ -72,4 +72,6 @@ async def detail(event_id: UUID, db: DB, ctx: CTX):
 async def report(
     event_id: UUID, data: ReportInput, db: DB, ctx: USER, idempotency_key: str | None = Header(None)
 ):
-    return await EventsService(db, ctx).report(event_id=event_id, data=data, idempotency_key=idempotency_key)
+    return await EventsController(db, ctx).report(
+        event_id=event_id, data=data, idempotency_key=idempotency_key
+    )

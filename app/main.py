@@ -1,4 +1,4 @@
-"""Application composition only. See routes/, services/, auth/, and database/."""
+"""Application composition only. See routes/, controllers/, services/, repositories/, and database/."""
 
 from fastapi import FastAPI
 

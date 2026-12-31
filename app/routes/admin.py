@@ -4,6 +4,7 @@ from uuid import UUID
 from fastapi import APIRouter, Header, Query
 
 from app.auth.dependencies import ADMIN as CTX
+from app.controllers.admin import AdminController
 from app.database.connection import DB
 from app.schemas.api import (
     Decision,
@@ -11,7 +12,6 @@ from app.schemas.api import (
     Result,
     StatisticsView,
 )
-from app.services.admin import AdminService
 
 router = APIRouter(prefix="/api/v1")
 
@@ -21,7 +21,7 @@ router = APIRouter(prefix="/api/v1")
 async def admin_statistics(
     db: DB, ctx: CTX, seed: str = "all", date_from: datetime | None = None, date_to: datetime | None = None
 ):
-    return await AdminService(db, ctx).admin_statistics(seed=seed, date_from=date_from, date_to=date_to)
+    return await AdminController(db, ctx).admin_statistics(seed=seed, date_from=date_from, date_to=date_to)
 
 
 @router.get("/admin/{directory}", tags=["Notifications and administration"])
@@ -39,7 +39,7 @@ async def directory_list(
     cursor: str | None = Query(None, max_length=1600),
     include_total: bool = False,
 ):
-    return await AdminService(db, ctx).directory_list(
+    return await AdminController(db, ctx).directory_list(
         directory=directory,
         search=search,
         status=status,
@@ -55,7 +55,7 @@ async def directory_list(
 
 @router.get("/admin/{directory}/{record_id}", tags=["Notifications and administration"])
 async def directory_detail(directory: str, record_id: UUID, db: DB, ctx: CTX):
-    return await AdminService(db, ctx).directory_detail(directory=directory, record_id=record_id)
+    return await AdminController(db, ctx).directory_detail(directory=directory, record_id=record_id)
 
 
 @router.post(
@@ -64,7 +64,7 @@ async def directory_detail(directory: str, record_id: UUID, db: DB, ctx: CTX):
 async def review_decision(
     review_id: UUID, data: Decision, db: DB, ctx: CTX, idempotency_key: str | None = Header(None)
 ):
-    return await AdminService(db, ctx).review_decision(
+    return await AdminController(db, ctx).review_decision(
         review_id=review_id, data=data, idempotency_key=idempotency_key
     )
 
@@ -83,7 +83,7 @@ async def moderate(
     ctx: CTX,
     idempotency_key: str | None = Header(None),
 ):
-    return await AdminService(db, ctx).moderate(
+    return await AdminController(db, ctx).moderate(
         directory=directory,
         record_id=record_id,
         action_name=action_name,

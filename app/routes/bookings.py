@@ -3,6 +3,7 @@ from uuid import UUID
 from fastapi import APIRouter, Header, Query
 
 from app.auth.dependencies import USER as CTX
+from app.controllers.bookings import BookingsController
 from app.database.connection import DB
 from app.schemas.api import (
     BookingView,
@@ -10,7 +11,6 @@ from app.schemas.api import (
     CursorResponse,
     PageResponse,
 )
-from app.services.bookings import BookingsService
 
 router = APIRouter(prefix="/api/v1")
 
@@ -31,7 +31,7 @@ async def my_bookings(
     cursor: str | None = Query(None, max_length=1600),
     include_total: bool = False,
 ):
-    return await BookingsService(db, ctx).my_bookings(
+    return await BookingsController(db, ctx).my_bookings(
         period=period,
         page=page,
         page_size=page_size,
@@ -48,7 +48,7 @@ async def my_bookings(
     tags=["Bookings and simulated checkout"],
 )
 async def booking_detail(booking_id: UUID, db: DB, ctx: CTX):
-    return await BookingsService(db, ctx).booking_detail(booking_id=booking_id)
+    return await BookingsController(db, ctx).booking_detail(booking_id=booking_id)
 
 
 @router.post(
@@ -59,7 +59,7 @@ async def booking_detail(booking_id: UUID, db: DB, ctx: CTX):
     tags=["Bookings and simulated checkout"],
 )
 async def reserve(event_id: UUID, db: DB, ctx: CTX, idempotency_key: str | None = Header(None)):
-    return await BookingsService(db, ctx).reserve(event_id=event_id, idempotency_key=idempotency_key)
+    return await BookingsController(db, ctx).reserve(event_id=event_id, idempotency_key=idempotency_key)
 
 
 @router.post(
@@ -71,7 +71,7 @@ async def reserve(event_id: UUID, db: DB, ctx: CTX, idempotency_key: str | None 
 async def checkout(
     booking_id: UUID, data: Checkout, db: DB, ctx: CTX, idempotency_key: str | None = Header(None)
 ):
-    return await BookingsService(db, ctx).checkout(
+    return await BookingsController(db, ctx).checkout(
         booking_id=booking_id, data=data, idempotency_key=idempotency_key
     )
 
@@ -83,6 +83,6 @@ async def checkout(
     tags=["Bookings and simulated checkout"],
 )
 async def cancel_booking(booking_id: UUID, db: DB, ctx: CTX, idempotency_key: str | None = Header(None)):
-    return await BookingsService(db, ctx).cancel_booking(
+    return await BookingsController(db, ctx).cancel_booking(
         booking_id=booking_id, idempotency_key=idempotency_key
     )

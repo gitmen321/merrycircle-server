@@ -1,7 +1,5 @@
-from sqlalchemy import select
-
 from app.core.errors import require
-from app.database.models import Membership, Organization, Review, User
+from app.repositories.identity_helpers import IdentityHelpersRepository
 from app.schemas.api import OrganizerView, UserView
 
 
@@ -16,10 +14,9 @@ def user_view(user):
     )
 
 
-async def organizer_view(db, row):
-    latest = await db.scalar(
-        select(Review).where(Review.organizer_id == row.id).order_by(Review.created_at.desc()).limit(1)
-    )
+async def organizer_view(repository, row):
+    repository = IdentityHelpersRepository.coerce(repository)
+    latest = await repository.latest_host_review(row)
     return OrganizerView(
         id=row.id,
         user_id=row.user_id,
@@ -32,27 +29,18 @@ async def organizer_view(db, row):
     )
 
 
-async def org_access(db, org_id, user, owner=False, lock=False):
-    stmt = select(Organization).where(Organization.id == org_id)
-    organization = await db.scalar(
-        stmt.with_for_update().execution_options(populate_existing=True) if lock else stmt
-    )
+async def org_access(repository, org_id, user, owner=False, lock=False):
+    repository = IdentityHelpersRepository.coerce(repository)
+    organization = await repository.organization_for_access(org_id, lock=lock)
     require(organization is not None)
-    membership = await db.scalar(
-        select(Membership).where(Membership.organization_id == org_id, Membership.user_id == user.id)
-    )
+    membership = await repository.membership_for_account(org_id, user)
     require(membership and (not owner or membership.role == "OWNER"))
     return organization, membership
 
 
-async def org_view(db, organization, membership):
-    rows = (
-        await db.execute(
-            select(Membership, User)
-            .join(User, Membership.user_id == User.id)
-            .where(Membership.organization_id == organization.id)
-        )
-    ).all()
+async def org_view(repository, organization, membership):
+    repository = IdentityHelpersRepository.coerce(repository)
+    rows = (await repository.organization_members(organization)).all()
     return {
         "id": str(organization.id),
         "name": organization.name,

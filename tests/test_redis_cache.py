@@ -31,13 +31,16 @@ async def test_invalid_cursor_page_cannot_bypass_validation_with_cache(monkeypat
 
     from app.core.errors import DomainError
     from app.core.redis_cache import public_cache
+    from app.repositories import events as event_queries
     from app.services import events
 
     get = AsyncMock()
     monkeypatch.setattr(public_cache, "get", get)
-    monkeypatch.setattr(events, "clock", AsyncMock(return_value=datetime.now(UTC)))
+    monkeypatch.setattr(event_queries, "clock", AsyncMock(return_value=datetime.now(UTC)))
     monkeypatch.setattr(
-        events, "paginate", AsyncMock(side_effect=DomainError("INVALID_PAGINATION", "Invalid page", 422))
+        event_queries,
+        "paginate",
+        AsyncMock(side_effect=DomainError("INVALID_PAGINATION", "Invalid page", 422)),
     )
     with pytest.raises(DomainError):
         await events.EventsService(None, SimpleNamespace(user=None)).discovery(

@@ -9,9 +9,10 @@ from pydantic import SecretStr, ValidationError
 from app.auth.dependencies import Context
 from app.core.config import settings
 from app.core.errors import DomainError
+from app.integrations import cloudinary as provider
+from app.repositories import base as repository_base
 from app.schemas.api import EventDraft
 from app.schemas.media import CoverUploadInput
-from app.services import cloudinary as provider
 from app.services import media
 
 
@@ -93,13 +94,12 @@ async def test_finalization_rejects_invalid_provider_assets(monkeypatch, invalid
         "version": 123,
         **invalid,
     }
-    monkeypatch.setattr(media, "clock", AsyncMock(return_value=now))
-    monkeypatch.setattr(media, "rate_limit", AsyncMock())
+    monkeypatch.setattr(repository_base, "clock", AsyncMock(return_value=now))
     monkeypatch.setattr(provider, "resource", AsyncMock(return_value=response))
     service = media.MediaService(db, Context(user, None, "web"))
     monkeypatch.setattr(service, "_authorize", AsyncMock(return_value=user))
     with pytest.raises(DomainError) as error:
-        await service.complete(asset.id)
+        await service.complete(await service.prepare_completion(asset.id))
     assert error.value.code == "INVALID_COVER"
     assert asset.state == "PENDING"
     db.flush.assert_not_awaited()

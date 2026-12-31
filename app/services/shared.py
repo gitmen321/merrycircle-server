@@ -1,75 +1,50 @@
 import json
 import secrets
-from datetime import timedelta
 from uuid import UUID
-
-from fastapi.encoders import jsonable_encoder
-from sqlalchemy import and_, func, or_, select, update
-from sqlalchemy.dialects.postgresql import insert
 
 from app.auth.passwords import digest
 from app.core.config import settings
 from app.core.errors import require
-from app.database.connection import clock
 from app.database.models import (
-    Assignment,
     Booking,
-    CheckIn,
     CoverAsset,
     Enrollment,
     Event,
-    Idempotency,
-    Job,
-    Membership,
-    Organizer,
-    Payment,
-    Redemption,
     User,
-    Venue,
 )
+from app.domain.serialization import json_value
+from app.repositories.shared import SharedRepository
 from app.schemas.api import BookingView, EventView, VenueView
 
 
-async def managed(db, event: Event, user: User | None):
+async def managed(repository, event: Event, user: User | None):
+    repository = SharedRepository.coerce(repository)
     if user is None or user.suspended:
         return False
     if event.organization_id:
-        return bool(
-            await db.scalar(
-                select(Membership.id).where(
-                    Membership.organization_id == event.organization_id,
-                    Membership.user_id == user.id,
-                    Membership.role.in_(["OWNER", "MANAGER"]),
-                )
-            )
-        )
+        return bool(await repository.management_membership(event, user))
     return event.owner_id == user.id
 
 
-async def get_event(db, event_id: UUID, user=None, management=False, lock=False):
-    stmt = select(Event).where(Event.id == event_id)
-    if lock:
-        stmt = stmt.with_for_update().execution_options(populate_existing=True)
-    event = await db.scalar(stmt)
+async def get_event(repository, event_id: UUID, user=None, management=False, lock=False):
+    repository = SharedRepository.coerce(repository)
+    event = await repository.event_for_access(event_id, lock=lock)
     require(event is not None)
-    can_manage = await managed(db, event, user)
+    can_manage = await managed(repository, event, user)
     if management:
         require(can_manage)
     elif not can_manage:
-        previous = user and await db.scalar(
-            select(Booking.id).where(Booking.event_id == event.id, Booking.user_id == user.id)
-        )
-        invited = user and await db.scalar(
-            select(Redemption.id).where(Redemption.event_id == event.id, Redemption.user_id == user.id)
-        )
+        previous = user and await repository.previous_booking_id(event, user)
+        invited = user and await repository.invitation_redemption_id(event, user)
         require((event.status != "DRAFT" and (event.visibility != "INVITE_ONLY" or invited)) or previous)
     return event
 
 
-async def eligible(db, event):
-    now = await clock(db)
-    owner = await db.get(User, event.owner_id)
-    profile = await db.scalar(select(Organizer).where(Organizer.user_id == event.owner_id))
+async def eligible(repository, event):
+    repository = SharedRepository.coerce(repository)
+    now = await repository.now()
+    owner = await repository.get(User, event.owner_id)
+    profile = await repository.event_host_profile(event)
     reviewed = (
         event.visibility != "PUBLIC"
         or not settings().public_review_required
@@ -84,106 +59,46 @@ async def eligible(db, event):
     return now
 
 
-def occupied_predicate(now):
-    return or_(Booking.state == "CONFIRMED", and_(Booking.state == "HELD", Booking.hold_expires_at > now))
+async def expire_holds(repository, event_id, now):
+    repository = SharedRepository.coerce(repository)
+    await repository.expire_event_holds(event_id, now)
 
 
-async def expire_holds(db, event_id, now):
-    await db.execute(
-        update(Booking)
-        .where(Booking.event_id == event_id, Booking.state == "HELD", Booking.hold_expires_at <= now)
-        .values(state="EXPIRED")
-    )
-    ids = select(Booking.id).where(Booking.event_id == event_id, Booking.state == "EXPIRED")
-    await db.execute(
-        update(Payment)
-        .where(Payment.booking_id.in_(ids), Payment.status == "PENDING")
-        .values(status="FAILED")
-    )
-
-
-async def invalidate_holds(db, event):
+async def invalidate_holds(repository, event):
     """Caller holds the event lock. Restoration must not revive a suspended hold."""
-    await expire_holds(db, event.id, await clock(db))
-    holds = (
-        await db.scalars(
-            select(Booking)
-            .where(Booking.event_id == event.id, Booking.state == "HELD")
-            .order_by(Booking.id)
-            .with_for_update()
-            .execution_options(populate_existing=True)
-        )
-    ).all()
+    repository = SharedRepository.coerce(repository)
+    await expire_holds(repository, event.id, await repository.now())
+    holds = (await repository.lock_event_holds(event)).all()
     ids = [b.id for b in holds]
     for booking in holds:
         booking.state = "CANCELLED"
         booking.cancellation_reason = "Administrative suspension"
     if ids:
-        await db.execute(
-            update(Payment)
-            .where(Payment.booking_id.in_(ids), Payment.status == "PENDING")
-            .values(status="FAILED")
-        )
+        await repository.fail_pending_payments(ids)
 
 
-async def event_views(db, events, user=None):
+async def event_views(repository, events, user=None):
     """Load list dependencies once per page, rather than once per event."""
+    repository = SharedRepository.coerce(repository)
     if not events:
         return []
-    now = await clock(db)
+    now = await repository.now()
     ids = [event.id for event in events]
     owner_ids = {event.owner_id for event in events}
-    venues = {
-        row.event_id: row for row in (await db.scalars(select(Venue).where(Venue.event_id.in_(ids)))).all()
-    }
-    hosts = {row.id: row for row in (await db.scalars(select(User).where(User.id.in_(owner_ids)))).all()}
-    profiles = {
-        row.user_id: row
-        for row in (await db.scalars(select(Organizer).where(Organizer.user_id.in_(owner_ids)))).all()
-    }
-    counts = {
-        row.event_id: row
-        for row in (
-            await db.execute(
-                select(
-                    Booking.event_id,
-                    func.count().filter(Booking.state == "CONFIRMED").label("confirmed"),
-                    func.count().filter(occupied_predicate(now)).label("occupied"),
-                    func.count()
-                    .filter(
-                        and_(Booking.state == "CONFIRMED", Booking.user_id == (user.id if user else None))
-                    )
-                    .label("own"),
-                )
-                .where(Booking.event_id.in_(ids))
-                .group_by(Booking.event_id)
-            )
-        ).all()
-    }
+    venues = {row.event_id: row for row in (await repository.event_venues(ids)).all()}
+    hosts = {row.id: row for row in (await repository.host_accounts(owner_ids)).all()}
+    profiles = {row.user_id: row for row in (await repository.host_profiles(owner_ids)).all()}
+    counts = {row.event_id: row for row in (await repository.event_booking_counts(ids, now, user)).all()}
     organizations = set()
     if user and not user.suspended:
-        organizations = set(
-            (
-                await db.scalars(
-                    select(Membership.organization_id).where(
-                        Membership.user_id == user.id,
-                        Membership.role.in_(["OWNER", "MANAGER"]),
-                    )
-                )
-            ).all()
-        )
+        organizations = set((await repository.managed_organization_ids(user)).all())
     cover_ids = [
         UUID(event.cover_asset_id)
         for event in events
         if event.cover_asset_id not in {"photo0", "photo1", "photo2", "photo3"}
     ]
     covers = (
-        {
-            str(row.id): row
-            for row in (await db.scalars(select(CoverAsset).where(CoverAsset.id.in_(cover_ids)))).all()
-        }
-        if cover_ids
-        else {}
+        {str(row.id): row for row in (await repository.cover_assets(cover_ids)).all()} if cover_ids else {}
     )
     result = []
     for event in events:
@@ -197,7 +112,7 @@ async def event_views(db, events, user=None):
         )
         result.append(
             await event_view(
-                db,
+                repository,
                 event,
                 user,
                 preloaded={
@@ -216,37 +131,23 @@ async def event_views(db, events, user=None):
     return result
 
 
-async def event_view(db, event, user=None, admin_private=False, preloaded=None):
-    from app.services.cloudinary import delivery
+async def event_view(repository, event, user=None, admin_private=False, preloaded=None):
+    repository = SharedRepository.coerce(repository)
+    from app.integrations.cloudinary import delivery
 
     if preloaded is not None:
         now, manager = preloaded["now"], preloaded["manager"]
         confirmed, occupied, own_confirmed = preloaded["confirmed"], preloaded["occupied"], preloaded["own"]
         venue, host, profile = preloaded["venue"], preloaded["host"], preloaded["profile"]
     else:
-        now = await clock(db)
-        manager = await managed(db, event, user)
-        confirmed = await db.scalar(
-            select(func.count())
-            .select_from(Booking)
-            .where(Booking.event_id == event.id, Booking.state == "CONFIRMED")
-        )
-        occupied = await db.scalar(
-            select(func.count())
-            .select_from(Booking)
-            .where(Booking.event_id == event.id, occupied_predicate(now))
-        )
-        own_confirmed = bool(
-            user
-            and await db.scalar(
-                select(Booking.id).where(
-                    Booking.event_id == event.id, Booking.user_id == user.id, Booking.state == "CONFIRMED"
-                )
-            )
-        )
-        venue = await db.scalar(select(Venue).where(Venue.event_id == event.id))
-        host = await db.get(User, event.owner_id)
-        profile = await db.scalar(select(Organizer).where(Organizer.user_id == event.owner_id))
+        now = await repository.now()
+        manager = await managed(repository, event, user)
+        confirmed = await repository.confirmed_seat_count(event)
+        occupied = await repository.occupied_seat_count(event, now)
+        own_confirmed = bool(user and await repository.confirmed_booking_id(event, user))
+        venue = await repository.event_venue(event)
+        host = await repository.get(User, event.owner_id)
+        profile = await repository.event_host_profile(event)
     private = venue.venue_type == "PRIVATE_VENUE" and not (manager or own_confirmed or admin_private)
     fields = {name: getattr(event, name) for name in EventView.model_fields if hasattr(event, name)}
     illustration = event.cover_asset_id in {"photo0", "photo1", "photo2", "photo3"}
@@ -256,7 +157,7 @@ async def event_view(db, event, user=None, admin_private=False, preloaded=None):
         asset = (
             preloaded["cover"]
             if preloaded is not None
-            else await db.get(CoverAsset, UUID(event.cover_asset_id))
+            else await repository.get(CoverAsset, UUID(event.cover_asset_id))
         )
         cover_url, cover_srcset = (
             delivery(asset.public_id, asset.provider_version)
@@ -294,33 +195,32 @@ async def event_view(db, event, user=None, admin_private=False, preloaded=None):
     return EventView(**fields)
 
 
-async def booking_view(db, booking, user):
-    now = await clock(db)
+async def booking_view(repository, booking, user):
+    repository = SharedRepository.coerce(repository)
+    now = await repository.now()
     state = "EXPIRED" if booking.state == "HELD" and booking.hold_expires_at <= now else booking.state
-    payment = await db.scalar(select(Payment).where(Payment.booking_id == booking.id))
+    payment = await repository.booking_payment(booking)
     values = {name: getattr(booking, name) for name in BookingView.model_fields if hasattr(booking, name)}
     values.update(
         state=state,
         server_time=now,
-        checked_in=bool(await db.scalar(select(CheckIn.id).where(CheckIn.booking_id == booking.id))),
+        checked_in=bool(await repository.check_in_id(booking)),
         payment_status=payment.status if payment else None,
-        event=await event_view(db, await db.get(Event, booking.event_id), user),
+        event=await event_view(repository, await repository.get(Event, booking.event_id), user),
     )
     return BookingView(**values)
 
 
-async def booking_views(db, bookings, user):
+async def booking_views(repository, bookings, user):
+    repository = SharedRepository.coerce(repository)
     if not bookings:
         return []
-    now = await clock(db)
+    now = await repository.now()
     ids = [row.id for row in bookings]
-    payments = {
-        row.booking_id: row
-        for row in (await db.scalars(select(Payment).where(Payment.booking_id.in_(ids)))).all()
-    }
-    checked = set((await db.scalars(select(CheckIn.booking_id).where(CheckIn.booking_id.in_(ids)))).all())
-    events = (await db.scalars(select(Event).where(Event.id.in_({row.event_id for row in bookings})))).all()
-    views = await event_views(db, events, user)
+    payments = {row.booking_id: row for row in (await repository.booking_payments(ids)).all()}
+    checked = set((await repository.checked_in_booking_ids(ids)).all())
+    events = (await repository.booking_events(bookings)).all()
+    views = await event_views(repository, events, user)
     by_id = {view.id: view for view in views}
     result = []
     for row in bookings:
@@ -337,13 +237,15 @@ async def booking_views(db, bookings, user):
     return result
 
 
-async def own_booking(db, booking_id, user):
-    booking = await db.get(Booking, booking_id)
+async def own_booking(repository, booking_id, user):
+    repository = SharedRepository.coerce(repository)
+    booking = await repository.get(Booking, booking_id)
     require(booking and booking.user_id == user.id)
     return booking
 
 
-async def command(db, actor, operation, key, payload, authorize, action):
+async def command(repository, actor, operation, key, payload, authorize, action):
+    repository = SharedRepository.coerce(repository)
     require(
         key and 8 <= len(key) <= 200,
         "IDEMPOTENCY_KEY_REQUIRED",
@@ -351,30 +253,9 @@ async def command(db, actor, operation, key, payload, authorize, action):
         422,
     )
     await authorize()
-    fingerprint = digest(json.dumps(jsonable_encoder(payload), sort_keys=True, separators=(",", ":")))
-    now = await clock(db)
-    stmt = (
-        insert(Idempotency)
-        .values(
-            actor_id=actor.id,
-            operation=operation,
-            key_hash=digest(key),
-            fingerprint=fingerprint,
-            expires_at=now + timedelta(days=7),
-        )
-        .on_conflict_do_nothing(index_elements=["actor_id", "operation", "key_hash"])
-    )
-    await db.execute(stmt)
-    row = await db.scalar(
-        select(Idempotency)
-        .where(
-            Idempotency.actor_id == actor.id,
-            Idempotency.operation == operation,
-            Idempotency.key_hash == digest(key),
-        )
-        .with_for_update()
-        .execution_options(populate_existing=True)
-    )
+    fingerprint = digest(json.dumps(json_value(payload), sort_keys=True, separators=(",", ":")))
+    now = await repository.now()
+    row = await repository.lock_idempotency(actor.id, operation, digest(key), fingerprint, now)
     require(
         row.fingerprint == fingerprint, "IDEMPOTENCY_KEY_REUSED", "This key was used for a different request."
     )
@@ -382,13 +263,14 @@ async def command(db, actor, operation, key, payload, authorize, action):
         await authorize()
         return row.result
     result = await action()
-    row.result = jsonable_encoder(result)
-    await db.flush()
+    row.result = json_value(result)
+    await repository.flush()
     return row.result
 
 
-async def notify(db, user_id, kind, href, dedupe):
+async def notify(repository, user_id, kind, href, dedupe):
     # No user-provided content or private gift/location fields enter notification work.
+    repository = SharedRepository.coerce(repository)
     messages = {
         "BOOKING_CONFIRMED": "Your seat is confirmed. Open your pass for details.",
         "EVENT_CHANGED": "Your gathering has updated date or arrival details.",
@@ -398,50 +280,32 @@ async def notify(db, user_id, kind, href, dedupe):
         "REVIEW_DECIDED": "Your demo organizer review has an update.",
         "ACCESS_CHANGED": "Access to a gathering has changed. Open it for the current status.",
     }
-    stmt = (
-        insert(Job)
-        .values(
-            dedupe_key=dedupe,
-            kind="NOTIFICATION",
-            payload={
-                "user_id": str(user_id),
-                "kind": kind,
-                "message": messages[kind],
-                "href": href,
-            },
-        )
-        .on_conflict_do_nothing(index_elements=["dedupe_key"])
-    )
-    await db.execute(stmt)
+    await repository.enqueue_notification(user_id, kind, messages[kind], href, dedupe)
 
 
-async def withdraw_gift(db, event, user_id):
-    enrollment = await db.scalar(
-        select(Enrollment).where(Enrollment.event_id == event.id, Enrollment.user_id == user_id)
-    )
+async def withdraw_gift(repository, event, user_id):
+    repository = SharedRepository.coerce(repository)
+    enrollment = await repository.gift_enrollment(event, user_id)
     if not enrollment or enrollment.withdrawn:
         return
     enrollment.withdrawn = True
     if event.drawn_at:
         for user in {event.owner_id, user_id}:
             await notify(
-                db, user, "GIFT_INTERVENTION", f"/events/{event.id}/gifts", f"withdraw:{enrollment.id}:{user}"
+                repository,
+                user,
+                "GIFT_INTERVENTION",
+                f"/events/{event.id}/gifts",
+                f"withdraw:{enrollment.id}:{user}",
             )
-        affected = (
-            await db.scalars(
-                select(Assignment).where(
-                    Assignment.event_id == event.id,
-                    or_(Assignment.giver_id == enrollment.id, Assignment.recipient_id == enrollment.id),
-                )
-            )
-        ).all()
+        affected = (await repository.affected_gift_assignments(enrollment, event)).all()
         for assignment in affected:
             other_id = (
                 assignment.recipient_id if assignment.giver_id == enrollment.id else assignment.giver_id
             )
-            other = await db.get(Enrollment, other_id)
+            other = await repository.get(Enrollment, other_id)
             await notify(
-                db,
+                repository,
                 other.user_id,
                 "GIFT_INTERVENTION",
                 f"/events/{event.id}/gifts",

@@ -3,6 +3,7 @@ from uuid import UUID
 from fastapi import APIRouter, Query
 
 from app.auth.dependencies import USER as CTX
+from app.controllers.notifications import NotificationsController
 from app.database.connection import DB
 from app.schemas.api import (
     CursorResponse,
@@ -10,7 +11,6 @@ from app.schemas.api import (
     PageResponse,
     ReadInput,
 )
-from app.services.notifications import NotificationsService
 
 router = APIRouter(prefix="/api/v1")
 
@@ -29,7 +29,7 @@ async def notifications(
     cursor: str | None = Query(None, max_length=1600),
     include_total: bool = False,
 ):
-    return await NotificationsService(db, ctx).notifications(
+    return await NotificationsController(db, ctx).notifications(
         page=page, page_size=page_size, pagination=pagination, cursor=cursor, include_total=include_total
     )
 
@@ -40,4 +40,6 @@ async def notifications(
     tags=["Notifications and administration"],
 )
 async def read_notification(notification_id: UUID, data: ReadInput, db: DB, ctx: CTX):
-    return await NotificationsService(db, ctx).read_notification(notification_id=notification_id, data=data)
+    return await NotificationsController(db, ctx).read_notification(
+        notification_id=notification_id, data=data
+    )

@@ -8,7 +8,7 @@ import cloudinary.uploader
 import httpx
 import pytest
 
-from app.services.cloudinary import credentials
+from app.integrations.cloudinary import credentials
 
 pytestmark = [
     pytest.mark.integration,
@@ -31,7 +31,7 @@ async def test_live_cloudinary_signed_upload_and_verified_completion(world):
     public_id = intent["parameters"]["public_id"]
     assert public_id.startswith("merrycircle_cover_")
     try:
-        image = Path("../frontend/packages/ui/assets/images/photo0.jpg").read_bytes()
+        image = (Path(__file__).resolve().parents[2] / "merrycircle-frontend/packages/ui/assets/images/photo0.jpg").read_bytes()
         async with httpx.AsyncClient(timeout=30) as client:
             upload = await client.post(
                 intent["upload_url"],

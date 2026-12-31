@@ -9,12 +9,10 @@ from datetime import timedelta
 from pathlib import Path
 from uuid import uuid4
 
-from sqlalchemy import select
-
 from app.auth.passwords import digest, password_hash
 from app.commands.demo import reset_batch, valid_batch
 from app.core.config import settings
-from app.database.connection import clock, session_factory
+from app.database.connection import session_factory
 from app.database.models import (
     Booking,
     Enrollment,
@@ -27,6 +25,7 @@ from app.database.models import (
     User,
     Venue,
 )
+from app.repositories.operators import OperatorRepository
 from app.services.shared import reference
 
 
@@ -35,9 +34,10 @@ async def seed(batch):
     if settings().environment != "development":
         raise SystemExit("Demo seeding is development-only")
     async with session_factory()() as db, db.begin():
-        if await db.scalar(select(User.id).where(User.seed_batch == batch)):
+        repository = OperatorRepository(db)
+        if await repository.seed_batch_exists(batch):
             raise SystemExit("This seed batch exists. No data was changed.")
-        now = await clock(db)
+        now = await repository.now()
         credentials = {}
         accounts = []
         suffix = uuid4().hex[:6]
@@ -58,13 +58,13 @@ async def seed(batch):
                 is_admin=False,
                 seed_batch=batch,
             )
-            db.add(user)
+            repository.add(user)
             accounts.append(user)
             credentials["guest0" if index == 0 else f"host{index}" if index < 4 else f"guest{index - 3}"] = {
                 "email": email,
                 "password": password,
             }
-        await db.flush()
+        await repository.flush()
         for i in range(1, 4):
             profile = Organizer(
                 user_id=accounts[i].id,
@@ -73,9 +73,9 @@ async def seed(batch):
                 description="I host small gatherings with a friendly first hello.",
                 review_status="PENDING" if i == 3 else "VERIFIED",
             )
-            db.add(profile)
-            await db.flush()
-            db.add(
+            repository.add(profile)
+            await repository.flush()
+            repository.add(
                 Review(
                     organizer_id=profile.id,
                     snapshot={
@@ -94,10 +94,10 @@ async def seed(batch):
             description="Fictional community for the pilot",
             creator_id=accounts[1].id,
         )
-        db.add(organization)
-        await db.flush()
-        db.add(Membership(organization_id=organization.id, user_id=accounts[1].id, role="OWNER"))
-        db.add(Membership(organization_id=organization.id, user_id=accounts[2].id, role="MANAGER"))
+        repository.add(organization)
+        await repository.flush()
+        repository.add(Membership(organization_id=organization.id, user_id=accounts[1].id, role="OWNER"))
+        repository.add(Membership(organization_id=organization.id, user_id=accounts[2].id, role="MANAGER"))
         templates = [
             ("Christmas Table", "christmas", "christmas", 10000, 50, "BUSINESS_VENUE", "PUBLIC", True),
             ("Midnight on the Roof", "new_year", "new_year", 25000, 24, "BUSINESS_VENUE", "PUBLIC", False),
@@ -135,9 +135,9 @@ async def seed(batch):
                 greeter_label="Your host at the welcome desk",
                 seed_batch=batch,
             )
-            db.add(event)
-            await db.flush()
-            db.add(
+            repository.add(event)
+            await repository.flush()
+            repository.add(
                 Venue(
                     event_id=event.id,
                     venue_type=venue_type,
@@ -160,12 +160,12 @@ async def seed(batch):
                     total_paise=price,
                     display_reference=reference(),
                 )
-                db.add(booking)
-                await db.flush()
+                repository.add(booking)
+                await repository.flush()
                 if price:
                     from app.database.models import Payment
 
-                    db.add(
+                    repository.add(
                         Payment(
                             booking_id=booking.id,
                             reference=secrets.token_hex(16),
@@ -175,7 +175,7 @@ async def seed(batch):
                         )
                     )
                 if gift:
-                    db.add(
+                    repository.add(
                         Enrollment(
                             event_id=event.id,
                             user_id=guest.id,
@@ -195,13 +195,16 @@ async def seed(batch):
 
 async def recover(email):
     async with session_factory()() as db, db.begin():
-        user = await db.scalar(select(User).where(User.email == email.lower(), User.is_admin.is_(False)))
+        repository = OperatorRepository(db)
+        user = await repository.recovery_account(email)
         if not user:
             raise SystemExit("Account unavailable")
         token = secrets.token_urlsafe(32)
-        db.add(
+        repository.add(
             RecoveryToken(
-                user_id=user.id, token_hash=digest(token), expires_at=await clock(db) + timedelta(minutes=15)
+                user_id=user.id,
+                token_hash=digest(token),
+                expires_at=await repository.now() + timedelta(minutes=15),
             )
         )
         path = Path(".local/recovery.txt")
@@ -214,6 +217,7 @@ async def recover(email):
 
 async def make_admin(email):
     from app.commands.admin_security import provision
+
     await provision(email)
 
 
@@ -228,10 +232,16 @@ def main():
     args = parser.parse_args()
     if args.command in {"auth-preflight", "admin-mfa-setup", "admin-password-reset"}:
         from app.commands.admin_security import preflight, reset_password, setup_mfa
+
         if sys.platform == "win32":
             asyncio.set_event_loop_policy(asyncio.WindowsSelectorEventLoopPolicy())
-        asyncio.run(preflight() if args.command == "auth-preflight" else
-                    setup_mfa(args.email) if args.command == "admin-mfa-setup" else reset_password(args.email))
+        asyncio.run(
+            preflight()
+            if args.command == "auth-preflight"
+            else setup_mfa(args.email)
+            if args.command == "admin-mfa-setup"
+            else reset_password(args.email)
+        )
         return
     if sys.platform == "win32":
         asyncio.set_event_loop_policy(asyncio.WindowsSelectorEventLoopPolicy())

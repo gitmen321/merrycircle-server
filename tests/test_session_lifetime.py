@@ -7,6 +7,8 @@ import pytest
 from fastapi import Request, Response
 
 from app.auth import dependencies, sessions
+from app.controllers.cookies import attach_session
+from app.repositories import base as repository_base
 
 
 @pytest.fixture(autouse=True)
@@ -61,7 +63,7 @@ async def test_user_absolute_lifetime_and_admin_idle_limit(
         mfa_version=1,
     )
     db = SimpleNamespace(scalar=AsyncMock(return_value=row), get=AsyncMock(return_value=user))
-    monkeypatch.setattr(dependencies, "clock", AsyncMock(return_value=now))
+    monkeypatch.setattr(repository_base, "clock", AsyncMock(return_value=now))
     result = await dependencies.context(request(kind), db)
     assert (result.user is user) is valid
     assert (result.session is row) is valid
@@ -74,11 +76,15 @@ async def test_user_absolute_lifetime_and_admin_idle_limit(
 )
 async def test_persistent_cookie_matches_database_expiry(monkeypatch, kind, authenticated, seconds):
     now = datetime(2026, 12, 19, tzinfo=UTC)
-    monkeypatch.setattr(sessions, "clock", AsyncMock(return_value=now))
+    monkeypatch.setattr(repository_base, "clock", AsyncMock(return_value=now))
     db = SimpleNamespace(add=Mock(), flush=AsyncMock())
     response = Response()
-    user = SimpleNamespace(id=uuid4(), admin_mfa_version=1, is_admin=kind == "admin") if authenticated else None
-    row = await sessions.new_session(db, response, kind, user)
+    user = (
+        SimpleNamespace(id=uuid4(), admin_mfa_version=1, is_admin=kind == "admin") if authenticated else None
+    )
+    grant = await sessions.issue_session(db, kind, user)
+    row = grant.row
+    attach_session(response, grant)
     assert row.expires_at == now + timedelta(seconds=seconds)
     cookie = response.headers["set-cookie"]
     assert f"Max-Age={seconds}" in cookie
@@ -109,7 +115,7 @@ async def test_recent_user_activity_avoids_writes_but_admin_activity_remains_pre
         mfa_version=1,
     )
     db = SimpleNamespace(scalar=AsyncMock(return_value=row), get=AsyncMock(return_value=user))
-    monkeypatch.setattr(dependencies, "clock", AsyncMock(return_value=now))
+    monkeypatch.setattr(repository_base, "clock", AsyncMock(return_value=now))
     result = await dependencies.context(request(kind), db)
     assert result.user is user
     assert row.last_seen_at == (now if updated else last_seen)

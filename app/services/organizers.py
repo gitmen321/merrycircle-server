@@ -1,7 +1,6 @@
-from sqlalchemy import select
-
 from app.core.errors import require
-from app.database.models import Organizer, Review, User
+from app.database.models import Organizer, Review
+from app.repositories.organizers import OrganizersRepository
 from app.schemas.api import OrganizerInput, Result
 from app.services.base import BaseService
 from app.services.identity_helpers import organizer_view
@@ -9,25 +8,26 @@ from app.services.shared import command
 
 
 class OrganizersService(BaseService):
+    repository_type = OrganizersRepository
+    repository: OrganizersRepository
+
     async def my_organizer(self):
-        db = self.db
+        repository = self.repository
         ctx = self.ctx
         user = ctx.authenticated()
-        row = await db.scalar(select(Organizer).where(Organizer.user_id == user.id))
-        return await organizer_view(db, row) if row else None
+        row = await self.repository.profile_for_account(user)
+        return await organizer_view(repository, row) if row else None
 
     async def save_organizer(self, data: OrganizerInput):
-        db = self.db
+        repository = self.repository
         ctx = self.ctx
         user = ctx.authenticated()
         # User row serializes first-time profile creation and subsequent review submission.
-        await db.scalar(
-            select(User).where(User.id == user.id).with_for_update().execution_options(populate_existing=True)
-        )
-        row = await db.scalar(select(Organizer).where(Organizer.user_id == user.id))
+        await self.repository.lock_account(user)
+        row = await self.repository.profile_for_account(user)
         if row is None:
             row = Organizer(user_id=user.id, **data.model_dump(mode="json"))
-            db.add(row)
+            repository.add(row)
         else:
             require(
                 row.review_status != "PENDING",
@@ -36,11 +36,11 @@ class OrganizersService(BaseService):
             )
             for key, value in data.model_dump(mode="json").items():
                 setattr(row, key, value)
-        await db.flush()
-        return await organizer_view(db, row)
+        await repository.flush()
+        return await organizer_view(repository, row)
 
     async def request_review(self, idempotency_key: str | None):
-        db = self.db
+        repository = self.repository
         ctx = self.ctx
         user = ctx.authenticated()
 
@@ -48,18 +48,8 @@ class OrganizersService(BaseService):
             ctx.authenticated()
 
         async def action():
-            await db.scalar(
-                select(User)
-                .where(User.id == user.id)
-                .with_for_update()
-                .execution_options(populate_existing=True)
-            )
-            row = await db.scalar(
-                select(Organizer)
-                .where(Organizer.user_id == user.id)
-                .with_for_update()
-                .execution_options(populate_existing=True)
-            )
+            await self.repository.lock_account(user)
+            row = await self.repository.lock_profile(user)
             require(row is not None)
             require(
                 row.review_status not in ("PENDING", "VERIFIED"),
@@ -77,9 +67,9 @@ class OrganizersService(BaseService):
                 },
             )
             row.review_status = "PENDING"
-            db.add(review)
-            await db.flush()
+            repository.add(review)
+            await repository.flush()
             return Result(id=review.id, status="PENDING")
 
-        result = await command(db, user, "organizer-review", idempotency_key, {}, auth, action)
+        result = await command(repository, user, "organizer-review", idempotency_key, {}, auth, action)
         return result

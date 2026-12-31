@@ -8,9 +8,9 @@ from sqlalchemy import func, select
 
 from app.auth.google import GoogleProfile
 from app.auth.passwords import digest
+from app.controllers import google_auth
 from app.core.config import settings
 from app.database.models import GoogleIdentity, Session, User
-from app.services import google_auth
 from tests.test_cloud_admin_auth import browser
 
 pytestmark = pytest.mark.integration

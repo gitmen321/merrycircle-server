@@ -5,7 +5,7 @@ from uuid import uuid4
 import pytest
 
 from app.database.models import CoverAsset
-from app.services import cloudinary as provider
+from app.integrations import cloudinary as provider
 
 pytestmark = pytest.mark.integration
 

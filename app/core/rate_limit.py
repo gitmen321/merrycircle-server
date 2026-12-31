@@ -2,16 +2,13 @@ import json
 import logging
 import time
 
-from sqlalchemy import delete, select, tuple_
-from sqlalchemy.dialects.postgresql import insert
-
 from app.auth.passwords import digest
 from app.core.config import settings
 from app.core.debug import debug_print
 from app.core.errors import DomainError
 from app.core.redis_cache import public_cache
-from app.database.connection import clock, rate_session_factory
-from app.database.models import RateBucket
+from app.database.connection import rate_session_factory
+from app.repositories.rate_limits import RateLimitRepository
 
 TOKEN_BUCKET = """
 local now = redis.call('TIME')
@@ -34,14 +31,8 @@ next_cleanup = 0.0
 async def rate_limit(scope: str, limit: int, seconds: int):
     global next_cleanup
     # Own transaction: failed login/validation must not roll back the attempt counter.
-    async with rate_session_factory()() as db, db.begin():
-        now = await clock(db)
-        bucket = int(now.timestamp()) // seconds * seconds
-        stmt = insert(RateBucket).values(key=digest(scope), bucket=bucket, count=1)
-        stmt = stmt.on_conflict_do_update(
-            index_elements=["key", "bucket"], set_={"count": RateBucket.count + 1}
-        ).returning(RateBucket.count)
-        count = await db.scalar(stmt)
+    repository = RateLimitRepository(rate_session_factory())
+    now, bucket, count = await repository.consume(digest(scope), seconds)
     policy = scope.split(":", 1)[0]
     debug_print("rate-limit", f"{policy}: PostgreSQL count={count}/{limit}, window={seconds}s")
     if count > limit:
@@ -57,13 +48,7 @@ async def rate_limit(scope: str, limit: int, seconds: int):
         )
     # PostgreSQL is always checked first: Redis loss/restart cannot reset its budget.
     if time.monotonic() >= next_cleanup:
-        async with rate_session_factory()() as db, db.begin():
-            old = (
-                select(RateBucket.key, RateBucket.bucket)
-                .where(RateBucket.bucket < int(now.timestamp()) - 2 * 86400)
-                .limit(2000)
-            )
-            await db.execute(delete(RateBucket).where(tuple_(RateBucket.key, RateBucket.bucket).in_(old)))
+        await repository.cleanup(now)
         next_cleanup = time.monotonic() + 60
     retry = await public_cache.execute(
         TOKEN_BUCKET, 1, f"merrycircle:{settings().environment}:rate:v1:{digest(scope)}", limit, seconds
