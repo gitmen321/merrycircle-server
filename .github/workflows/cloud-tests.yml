@@ -1,0 +1,55 @@
+name: Cloud database checks
+
+on:
+  workflow_dispatch:
+    inputs:
+      suite:
+        description: "Select all checks before a release, or races for focused diagnosis"
+        type: choice
+        required: true
+        default: all
+        options:
+          - all
+          - races
+
+permissions:
+  contents: read
+
+# Only cloud suites share this group; fast CI does not wait for it.
+# Never overlap runs against the fixed merrycircle_test schema.
+concurrency:
+  group: merrycircle-cloud-tests
+  cancel-in-progress: false
+
+jobs:
+  integration:
+    name: Supabase integration tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      PYTHONUNBUFFERED: "1"
+      TEST_DATABASE_CONFIRM_ISOLATED: "true"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          version: '0.14.0'
+          python-version: '3.12'
+      - run: uv sync --frozen
+      - name: Check private database configuration
+        env:
+          TEST_DATABASE_URL: ${{ secrets.TEST_DATABASE_URL }}
+        run: |
+          if [ -z "$TEST_DATABASE_URL" ]; then
+            echo '::error::Configure the encrypted TEST_DATABASE_URL repository secret.'
+            exit 1
+          fi
+      - name: Race and idempotency checks (5 tests)
+        env:
+          TEST_DATABASE_URL: ${{ secrets.TEST_DATABASE_URL }}
+        run: uv run pytest tests/test_cloud_races.py -m integration -vv -ra --tb=short --durations=5
+      - name: Remaining database, security and migration checks
+        if: inputs.suite == 'all'
+        env:
+          TEST_DATABASE_URL: ${{ secrets.TEST_DATABASE_URL }}
+        run: uv run pytest -m integration --ignore=tests/test_cloud_races.py -vv -ra --tb=short --durations=10

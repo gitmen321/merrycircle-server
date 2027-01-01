@@ -33,7 +33,7 @@ With explicit owner approval, the existing migration credential was stored in Gi
 
 Cloud tests are explicitly confined to the fixed `merrycircle_test` schema. GitHub runs serialize on the existing concurrency group; do not run local cloud suites at the same time. Fork PRs without secret access cannot run these checks. Migration credentials have broader privileges than the test schema alone, so repository write access and workflow changes must remain trusted; a future dedicated test-only role would further reduce credential scope.
 
-The full cloud suite is enabled in trusted CI runs; the linked workflow keeps the authoritative result and logs for each rerun. It collects 64 normal integration cases plus two optional live-provider checks. Live Cloudinary/Redis retain their explicit opt-ins; synthetic provider/outage tests run normally.
+The full cloud suite is available through the manual Cloud database checks workflow; automatic push/PR CI runs fast checks and the container smoke job. The linked workflow keeps historical results/logs. It collects 64 normal integration cases plus two optional live-provider checks. Live Cloudinary/Redis retain their explicit opt-ins; synthetic provider/outage tests run normally.
 
 ## Documentation and operations
 

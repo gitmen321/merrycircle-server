@@ -13,7 +13,8 @@ A custom **FastAPI modular monolith**, backed by **Supabase PostgreSQL**, option
 | Frontend source | [gitmen321/merrycircle-frontend](https://github.com/gitmen321/merrycircle-frontend) |
 | Swagger UI | [merrycircle-api.onrender.com/docs](https://merrycircle-api.onrender.com/docs) |
 | ReDoc / live schema | [ReDoc](https://merrycircle-api.onrender.com/redoc) / [OpenAPI](https://merrycircle-api.onrender.com/openapi.json) |
-| CI | [Server checks](https://github.com/gitmen321/merrycircle-server/actions/workflows/checks.yml) |
+| Automatic CI | [Server checks](https://github.com/gitmen321/merrycircle-server/actions/workflows/checks.yml) |
+| Manual cloud tests | [Cloud database checks](https://github.com/gitmen321/merrycircle-server/actions/workflows/cloud-tests.yml) |
 
 These are configured deployment addresses; free hosting can sleep or be unavailable. Local Swagger is `http://127.0.0.1:8000/docs`. The committed [OpenAPI contract](openapi.json) describes this source revision.
 
@@ -324,9 +325,36 @@ $env:TEST_DATABASE_CONFIRM_ISOLATED='true'
 .\.venv\Scripts\python.exe -m pytest -m integration -q
 ```
 
-Only `merrycircle_test` is reset/rehearsed. Test engines require the fixed schema mapping and reject SQL mentioning the application schema before execution. Application tables are not reset. This remains the same PostgreSQL project, so tests share CPU, I/O and connection resources with the app; a separate test-only role/project would provide stronger isolation. Do not run local cloud tests while GitHub is using that shared schema. CI runs are serialized. GitHub's encrypted `TEST_DATABASE_URL` supplies the approved connection; it is not committed or printed. IPv4-only runners use the verified TLS session pooler because Supabase's direct address can be IPv6-only. Fork PRs without secrets skip cloud checks; a trusted run with missing configuration fails visibly.
+### Automatic checks and manual cloud checks
 
-CI runs the five contention tests first, then the remaining integration suite sequentially. The test harness keeps eight application connections and one rate-budget connection, with a 120-second queue allowance for the slow hosted connection. Production retains its existing smaller pools and five-second admission timeout. This separates no-overselling correctness from admission overload: production pool exhaustion still returns a safe 503. Race assertions still require exactly three successful reservations for three seats, all remaining completed attempts to be sold-out conflicts, and no duplicate payments/jobs/refunds. See [the isolation/failure analysis](docs/evidence/CI_TEST_ISOLATION.md).
+| Trigger | Checks |
+| --- | --- |
+| Every push / pull request | Unit tests, lint, production imports, OpenAPI/source-map checks and Docker build/security smoke |
+| Manual: suite `all` | Five race/idempotency tests, then all remaining database/security/migration tests |
+| Manual: suite `races` | The five contention tests only, for focused diagnosis |
+
+Automatic CI does not connect to Supabase or receive the test database secret. Newer commits cancel superseded fast checks on the same branch. Cloud checks have their own serialized concurrency group and do not block normal CI.
+
+To run the database suite:
+
+1. Merge the workflow change into the default branch so GitHub exposes its manual trigger.
+2. Open **Actions -> Cloud database checks -> Run workflow**.
+3. Select the branch to test and choose **all** for release/database-change verification, or **races** for focused diagnosis.
+4. Expand the separate race and remaining-tests steps. Verbose, unbuffered output shows each test name/result; the job has a 60-minute timeout.
+
+The CLI equivalent, after the workflow exists on the default branch:
+
+```sh
+gh workflow run cloud-tests.yml --ref main -f suite=all
+```
+
+Run the full manual suite before a planned release or schema change. Release/deployment coordination remains manual; this optional workflow is not an automatic deployment gate.
+
+Only `merrycircle_test` is reset/rehearsed. Test engines require the fixed mapping and reject SQL mentioning the application schema before execution. Application tables are not reset. Tests share PostgreSQL CPU/I/O/connections with the app; a separate test-only role/project would strengthen isolation. Do not overlap local cloud tests with a manual GitHub cloud run.
+
+The manual workflow uses the existing encrypted `TEST_DATABASE_URL` repository secret; it is never committed or printed. IPv4-only runners use the verified TLS session pooler. Missing secret configuration fails the manual run visibly. Repository write access is required to start a manual workflow.
+
+The test harness retains eight application connections, one rate-budget connection and a 120-second queue allowance for the slow hosted connection. Production retains its smaller pools and five-second admission timeout. Race assertions remain strict: three successful reservations for three seats, other completed attempts sold out, and no duplicate payments/jobs/refunds. See [the isolation/failure analysis](docs/evidence/CI_TEST_ISOLATION.md).
 
 | Suite | Coverage |
 | --- | --- |
