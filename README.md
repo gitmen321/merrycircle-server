@@ -324,7 +324,9 @@ $env:TEST_DATABASE_CONFIRM_ISOLATED='true'
 .\.venv\Scripts\python.exe -m pytest -m integration -q
 ```
 
-Only `merrycircle_test` is reset/rehearsed. Application tables are not reset. Do not run local cloud tests while GitHub is using that shared schema. CI runs are serialized. GitHub's encrypted `TEST_DATABASE_URL` supplies the approved connection; it is not committed or printed. IPv4-only runners use the verified TLS session-pooler endpoint because Supabase's direct address can be IPv6-only. Fork PRs without secrets cannot run that suite.
+Only `merrycircle_test` is reset/rehearsed. Test engines require the fixed schema mapping and reject SQL mentioning the application schema before execution. Application tables are not reset. This remains the same PostgreSQL project, so tests share CPU, I/O and connection resources with the app; a separate test-only role/project would provide stronger isolation. Do not run local cloud tests while GitHub is using that shared schema. CI runs are serialized. GitHub's encrypted `TEST_DATABASE_URL` supplies the approved connection; it is not committed or printed. IPv4-only runners use the verified TLS session pooler because Supabase's direct address can be IPv6-only. Fork PRs without secrets skip cloud checks; a trusted run with missing configuration fails visibly.
+
+CI runs the five contention tests first, then the remaining integration suite sequentially. The test harness keeps eight application connections and one rate-budget connection, with a 120-second queue allowance for the slow hosted connection. Production retains its existing smaller pools and five-second admission timeout. This separates no-overselling correctness from admission overload: production pool exhaustion still returns a safe 503. Race assertions still require exactly three successful reservations for three seats, all remaining completed attempts to be sold-out conflicts, and no duplicate payments/jobs/refunds. See [the isolation/failure analysis](docs/evidence/CI_TEST_ISOLATION.md).
 
 | Suite | Coverage |
 | --- | --- |

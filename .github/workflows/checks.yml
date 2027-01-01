@@ -29,11 +29,20 @@ jobs:
         env:
           TEST_DATABASE_URL: ${{ secrets.TEST_DATABASE_URL }}
           TEST_DATABASE_CONFIRM_ISOLATED: 'true'
+          EXTERNAL_FORK_PR: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository }}
         run: |
           if [ -z "$TEST_DATABASE_URL" ]; then
-            echo '::notice::Cloud PostgreSQL tests not run: TEST_DATABASE_URL secret is not configured.'
+            if [ "$EXTERNAL_FORK_PR" = true ]; then
+              echo '::notice::Cloud tests require a trusted run with database secret access.'
+            else
+              echo '::error::TEST_DATABASE_URL must be configured for trusted cloud CI runs.'
+              exit 1
+            fi
           else
-            uv run pytest -m integration -q
+            # Catch contention regressions early instead of after the whole suite.
+            # Each invocation resets only the guarded merrycircle_test schema.
+            uv run pytest tests/test_cloud_races.py -m integration -q --tb=short --durations=5
+            uv run pytest -m integration --ignore=tests/test_cloud_races.py -q --tb=short --durations=10
           fi
   container:
     name: Build and smoke-test backend container
