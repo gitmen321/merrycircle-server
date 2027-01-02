@@ -16,6 +16,7 @@ from app.core.config import settings
 from app.database.connection import Base, database
 from app.database.models import Event, Organizer, Session, User, Venue
 from app.main import app
+from tests.cloud_safety import TEST_SCHEMA_MAP, protect_test_engine
 
 
 @pytest.fixture(autouse=True)
@@ -43,8 +44,9 @@ def prepared_cloud_schema():
     engine = create_engine(
         url,
         hide_parameters=True,
-        execution_options={"schema_translate_map": {"merrycircle": "merrycircle_test"}},
+        execution_options={"schema_translate_map": TEST_SCHEMA_MAP},
     )
+    protect_test_engine(engine)
     with engine.begin() as connection:
         Base.metadata.drop_all(connection)
         Base.metadata.create_all(connection)
@@ -61,13 +63,29 @@ async def factory(prepared_cloud_schema, monkeypatch):
     monkeypatch.setattr(settings(), "allowed_origins", ["http://localhost:5173"])
     monkeypatch.setattr(settings(), "admin_allowed_origins", ["http://localhost:5174"])
     monkeypatch.setattr(settings(), "secret_key", secrets.token_urlsafe(48))
-    options = {"schema_translate_map": {"merrycircle": "merrycircle_test"}}
+    options = {"schema_translate_map": TEST_SCHEMA_MAP}
+    # Inventory races must reach their database state checks even on a slow
+    # hosted CI connection. SQLAlchemy's default 30s queue wait conflated pool
+    # admission with overselling when 12 callers competed for 8 test connections.
+    # This is test-only: production retains its bounded 5s admission timeout.
     engine = create_async_engine(
-        prepared_cloud_schema, pool_size=8, max_overflow=0, hide_parameters=True, execution_options=options
+        prepared_cloud_schema,
+        pool_size=8,
+        max_overflow=0,
+        pool_timeout=120,
+        hide_parameters=True,
+        execution_options=options,
     )
     rate_engine = create_async_engine(
-        prepared_cloud_schema, pool_size=1, max_overflow=0, hide_parameters=True, execution_options=options
+        prepared_cloud_schema,
+        pool_size=1,
+        max_overflow=0,
+        pool_timeout=120,
+        hide_parameters=True,
+        execution_options=options,
     )
+    protect_test_engine(engine.sync_engine)
+    protect_test_engine(rate_engine.sync_engine)
     factory = async_sessionmaker(engine, expire_on_commit=False)
     rate_factory = async_sessionmaker(rate_engine, expire_on_commit=False)
 

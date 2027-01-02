@@ -10,6 +10,30 @@ async def test_liveness_does_not_depend_on_database():
         assert response.headers["X-Request-ID"]
 
 
+async def test_database_pool_backpressure_returns_safe_503(monkeypatch):
+    from fastapi import FastAPI
+    from sqlalchemy.exc import TimeoutError as PoolTimeout
+
+    from app.core.config import settings
+    from app.core.error_handlers import install_error_handlers
+
+    monkeypatch.setattr(settings(), "environment", "production")
+    sample = FastAPI()
+    install_error_handlers(sample)
+
+    @sample.get("/pool-exhausted")
+    async def exhausted():
+        raise PoolTimeout("private-connection-details")
+
+    async with httpx.AsyncClient(transport=httpx.ASGITransport(app=sample), base_url="http://test") as client:
+        response = await client.get("/pool-exhausted")
+    assert response.status_code == 503
+    assert response.json()["error"]["code"] == "DATABASE_UNAVAILABLE"
+    assert response.json()["error"]["debug"] is False
+    assert "private-connection-details" not in response.text
+    assert response.headers["Cache-Control"] == "no-store"
+
+
 def test_openapi_has_business_operations_and_no_card_fields():
     schema = app.openapi()
     assert "/api/v1/events/{event_id}/bookings" in schema["paths"]
